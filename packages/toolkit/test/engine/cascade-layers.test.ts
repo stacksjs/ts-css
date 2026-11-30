@@ -101,5 +101,21 @@ describe('Cascade layers', () => {
       const gen = new CSSGenerator({ ...defaultConfig, layers: ['tc-base', 'tc-utilities'] } as typeof defaultConfig)
       expect(gen.toCSS(false)).not.toContain('@layer tc-utilities')
     })
+
+    /**
+     * stx's dev server renders shortcuts through a second generator with
+     * `toCSS(false)` and puts that sheet AHEAD of the main one. The first
+     * `@layer` the browser sees fixes the order, so a sheet without
+     * preflights must still open with the order statement, or the shortcut
+     * sheet's `@layer tc-utilities` would rank utilities lowest (#49).
+     */
+    it('should declare the order first in a sheet without preflights', () => {
+      const shortcuts = layered()
+      shortcuts.generate('bg-blue-500')
+      const main = layered()
+      main.generate('p-4')
+      const css = shortcuts.toCSS(false) + main.toCSS(true)
+      expect(css.match(/@layer[^;{]*[;{]/)?.[0]).toBe('@layer tc-base, tc-utilities, app;')
+    })
   })
 })
