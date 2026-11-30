@@ -1,3 +1,23 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.29...v0.3.30)
+
+## 🐛 Bug Fixes
+
+- **engine**: stacked dark, group, in and peer variants all hold ([b4bc480](https://github.com/stacksjs/ts-css/commit/b4bc480)) _(by glennmichael123)_
+
+## 🧪 Tests
+
+- **engine**: a shortcut sheet still opens with the layer order ([972c6ac](https://github.com/stacksjs/ts-css/commit/972c6ac)) _(by glennmichael123)_ ([#49](https://github.com/stacksjs/ts-css/issues/49))
+- **engine**: pin comments in preflights and top-level theme.colors ([7f16d02](https://github.com/stacksjs/ts-css/commit/7f16d02)) _(by glennmichael123)_ ([#50](https://github.com/stacksjs/ts-css/issues/50), [#51](https://github.com/stacksjs/ts-css/issues/51), [stacksjs/stx#1867](https://github.com/stacksjs/stx/issues/1867))
+
+## 🤖 Continuous Integration
+
+- name the Pantry publish token PANTRY_TOKEN ([931b18e](https://github.com/stacksjs/ts-css/commit/931b18e)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+- _glennmichael123_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.28...v0.3.29)
 
 ## ✨ Features
