@@ -25,8 +25,11 @@ const config: BuddyBotConfig = {
   packages: {
     strategy: 'all',
     ignore: [
-      // Add packages to ignore here
-      // Example: '@types/node', 'eslint'
+      // benchmark/ keeps `tailwindcss` on ^3 as the Tailwind v3 lane of the
+      // framework comparison; v4 is installed beside it as `tailwindcss-v4`.
+      'tailwindcss',
+      // Held at v2 by @types/csso, which depends on @types/css-tree ^2.
+      '@types/css-tree',
     ],
     ignorePaths: [
       // Add file/directory paths to ignore using glob patterns
