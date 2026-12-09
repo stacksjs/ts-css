@@ -1,3 +1,24 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.30...v0.3.31)
+
+## 🐛 Bug Fixes
+
+- **engine**: leading-* emits after the font size whose line-height it overrides ([4e4f2b5](https://github.com/stacksjs/ts-css/commit/4e4f2b5)) _(by glennmichael123)_
+
+## 📝 Documentation
+
+- changelog for v0.3.30 ([386500e](https://github.com/stacksjs/ts-css/commit/386500e)) _(by glennmichael123)_
+
+## 🔧 Chores
+
+- **buddy-bot**: stop proposing tailwindcss 4 and @types/css-tree 3 ([2d52533](https://github.com/stacksjs/ts-css/commit/2d52533)) _(by glennmichael123)_ ([#33](https://github.com/stacksjs/ts-css/issues/33), [#32](https://github.com/stacksjs/ts-css/issues/32))
+- **deps**: update better-dx and logsmith, and build with @dtsx/bun ([50297b9](https://github.com/stacksjs/ts-css/commit/50297b9)) _(by glennmichael123)_
+- **deps**: update benchmark dependencies within their majors ([439da78](https://github.com/stacksjs/ts-css/commit/439da78)) _(by glennmichael123)_ ([#30](https://github.com/stacksjs/ts-css/issues/30))
+- turn off Renovate ([0921c18](https://github.com/stacksjs/ts-css/commit/0921c18)) _(by glennmichael123)_ ([#6](https://github.com/stacksjs/ts-css/issues/6))
+
+## Contributors
+
+- _glennmichael123_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.29...v0.3.30)
 
 ## 🐛 Bug Fixes
