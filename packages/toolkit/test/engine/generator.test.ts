@@ -1242,6 +1242,38 @@ describe('utility cascade ranking', () => {
     expect(g).toBeLessThan(gx)
   })
 
+  // A font size carries a default line-height (`text-base` is 1rem / 1.5rem),
+  // so it is the shorthand and `leading-*` the narrower override. Emitted in
+  // scan order, a stylesheet that met `leading-7` first (an alphabetised
+  // class set does, always) let `text-base` reset it: `text-base leading-7`
+  // came out 16px / 24px, and `leading-relaxed text-lg` 18px / 28px.
+  it('ranks a font size before the leading that overrides its line-height', () => {
+    // Selectors are escaped in the stylesheet (`.leading-\[1\.9\]`), so look them up escaped.
+    const at = (css: string, cls: string): number => css.indexOf(`.${cls.replace(/[[\].:!%/]/g, c => `\\${c}`)}`)
+    for (const [leading, size] of [['leading-7', 'text-base'], ['leading-relaxed', 'text-lg'], ['leading-[1.9]', 'text-sm'], ['leading-none', 'text-[15px]']]) {
+      const gen = new CSSGenerator(defaultConfig)
+      gen.generateBatch([leading, size])
+      const css = gen.toCSS(false)
+      const [l, t] = [at(css, leading), at(css, size)]
+      expect(l).toBeGreaterThan(-1)
+      expect(t).toBeGreaterThan(-1)
+      expect(l).toBeGreaterThan(t)
+    }
+  })
+
+  it('ranks variant and important leading after the matching font size', () => {
+    const gen = new CSSGenerator(defaultConfig)
+    gen.generateBatch(['md:leading-7', 'md:text-lg'])
+    const css = gen.toCSS(false)
+    const ml = css.indexOf(String.raw`.md\:leading-7`)
+    const mt = css.indexOf(String.raw`.md\:text-lg`)
+    expect(mt).toBeGreaterThan(-1)
+    expect(ml).toBeGreaterThan(mt)
+    const [il, it2] = emitOrder(['!leading-7', '!text-base'])
+    expect(it2).toBeGreaterThan(-1)
+    expect(il).toBeGreaterThan(it2)
+  })
+
 })
 
 /**

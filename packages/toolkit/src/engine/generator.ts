@@ -2315,7 +2315,8 @@ function processConfig(config: CssConfig): ProcessedConfig {
  * Selector → cascade rank.
  *
  * 0 — shorthand (`m-*`, `p-*`, `border`, `rounded`, `inset-*`)
- * 1 — axis     (`mx-*`, `my-*`, `px-*`, `py-*`, `inset-x-*`, corner radii)
+ * 1 — axis     (`mx-*`, `my-*`, `px-*`, `py-*`, `inset-x-*`, corner radii),
+ *              and `leading-*`, which narrows a font size's line-height
  * 2 — side     (`mt-*`, `mr-*`, `pt-*`, `top-*`, `border-t-*`, …)
  */
 function isIdentChar(code: number): boolean {
@@ -2384,6 +2385,15 @@ const AXIS_RADIUS_RE = /^rounded-[tlbr](?:-|$)/
 const SIDE_UTILITY_RE = /^(?:mt|mr|mb|ml|pt|pr|pb|pl|top|right|bottom|left|border-t|border-r|border-b|border-l|scroll-mt|scroll-mr|scroll-mb|scroll-ml|scroll-pt|scroll-pr|scroll-pb|scroll-pl)-/
 const SIDE_RADIUS_RE = /^rounded-(?:tl|tr|bl|br)(?:-|$)/
 /**
+ * `leading-*`. A font size is a shorthand for its size and a default
+ * line-height (`text-base` writes `font-size: 1rem; line-height: 1.5rem`), so
+ * `leading-*` is the narrower utility that must come after it — Tailwind
+ * gets the same result from `line-height: var(--tw-leading, …)`. Left at
+ * rank 0, scan order decided, and an alphabetised class set always meets
+ * `leading-7` before `text-base`.
+ */
+const LEADING_UTILITY_RE = /^leading-/
+/**
  * `i-{collection}-{name}`, matching the shape `iconRule` itself accepts.
  *
  * Deliberately syntactic: ranking runs on a selector string and must not
@@ -2412,7 +2422,7 @@ export function computeUtilityRank(selector: string): number {
   // override the icon's other defaults too.
   if (ICON_UTILITY_RE.test(cls))
     return -1
-  if (AXIS_UTILITY_RE.test(cls) || AXIS_RADIUS_RE.test(cls))
+  if (AXIS_UTILITY_RE.test(cls) || AXIS_RADIUS_RE.test(cls) || LEADING_UTILITY_RE.test(cls))
     return 1
   if (SIDE_UTILITY_RE.test(cls) || SIDE_RADIUS_RE.test(cls))
     return 2
