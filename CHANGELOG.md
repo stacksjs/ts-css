@@ -1,3 +1,13 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.32...v0.3.33)
+
+## 🐛 Bug Fixes
+
+- **engine**: build emits rules in the same order on every run ([fe1d250](https://github.com/stacksjs/ts-css/commit/fe1d250)) _(by glennmichael123)_
+
+## Contributors
+
+- _glennmichael123_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.31...v0.3.32)
 
 ## 🐛 Bug Fixes
