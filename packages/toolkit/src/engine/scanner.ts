@@ -64,6 +64,13 @@ export class Scanner {
       }),
     )
 
+    // Globs and reads finish in no fixed order, but within one utility rank
+    // rules emit in the order their classes were found. Merge each file's
+    // classes in path order so an unchanged source tree always builds the same
+    // stylesheet.
+    files.sort()
+    const perFile: (Set<string> | undefined)[] = Array.from({ length: files.length })
+
     // Read with a bounded worker pool: unbounded Promise.all over a large repo
     // opens every file at once and hits the process file-descriptor limit,
     // while reading one at a time leaves the disk idle between awaits.
@@ -71,7 +78,8 @@ export class Scanner {
     let next = 0
     const worker = async (): Promise<void> => {
       while (next < files.length) {
-        const file = files[next++]
+        const index = next++
+        const file = files[index]
         try {
           let content = await Bun.file(file).text()
 
@@ -84,9 +92,7 @@ export class Scanner {
             }
           }
 
-          for (const cls of extractClasses(content, this.extractOptions)) {
-            allClasses.add(cls)
-          }
+          perFile[index] = extractClasses(content, this.extractOptions)
         }
         catch {
           // Skip unreadable files (permission/FS errors). Note: binary
@@ -96,6 +102,12 @@ export class Scanner {
       }
     }
     await Promise.all(Array.from({ length: concurrency }, worker))
+    for (const classes of perFile) {
+      if (classes === undefined)
+        continue
+      for (const cls of classes)
+        allClasses.add(cls)
+    }
 
     const unmatchedPatterns = this.patterns.filter((_, index) => !patternMatched[index])
 
