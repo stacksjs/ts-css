@@ -13,16 +13,41 @@ const COMBINATORS: Record<string, string> = {
   'column-combinator': ' || ',
 }
 
+interface Frame { groups: Selector[][], group: number, index: number }
+
+// Nested selector lists (`:is(…)`) are walked with an explicit stack, not
+// recursion, so a deeply nested AST cannot overflow the call stack (the
+// css-what 8.0.0 advisory GHSA-9j36-46c5-8qff applies to this port).
 export function stringify(selector: Selector[][]): string {
-  return selector.map(stringifySegments).join(', ')
+  let out = ''
+  const stack: Frame[] = [{ groups: selector, group: 0, index: 0 }]
+  while (stack.length > 0) {
+    const frame = stack[stack.length - 1]!
+    if (frame.group === frame.groups.length) {
+      stack.pop()
+      if (stack.length > 0)
+        out += ')'
+      continue
+    }
+    const tokens = frame.groups[frame.group]!
+    if (frame.index === tokens.length) {
+      frame.index = 0
+      if (++frame.group < frame.groups.length)
+        out += ', '
+      continue
+    }
+    const token = tokens[frame.index++]!
+    if (token.type === 'pseudo' && Array.isArray(token.data)) {
+      out += `:${escapeIdent(token.name)}(`
+      stack.push({ groups: token.data as Selector[][], group: 0, index: 0 })
+      continue
+    }
+    out += stringifyOne(token)
+  }
+  return out
 }
 
-function stringifySegments(tokens: Selector[]): string {
-  return tokens.map((t, i) => stringifyOne(t, tokens[i - 1])).join('')
-}
-
-// eslint-disable-next-line pickier/no-unused-vars
-function stringifyOne(token: Selector, _prev?: Selector): string {
+function stringifyOne(token: Selector): string {
   switch (token.type) {
     case 'tag': return `${nsPrefix(token.namespace)}${escapeIdent(token.name)}`
     case 'universal': return `${nsPrefix(token.namespace)}*`
@@ -35,7 +60,7 @@ function stringifyOne(token: Selector, _prev?: Selector): string {
       if (token.action !== 'exists') {
         const op = ACTION_OP[token.action] ?? '='
         out += op
-        out += `"${token.value.replace(/"/g, '\\"')}"`
+        out += `"${escapeString(token.value)}"`
         if (token.ignoreCase === true)
           out += ' i'
         else if (token.ignoreCase === false)
@@ -45,13 +70,10 @@ function stringifyOne(token: Selector, _prev?: Selector): string {
       return out
     }
     case 'pseudo':
-      if (token.data === null)
-        return `:${token.name}`
-      if (typeof token.data === 'string')
-        return `:${token.name}(${token.data})`
-      return `:${token.name}(${stringify(token.data as Selector[][])})`
+      // A selector-list argument is handled by the stack in `stringify`.
+      return token.data === null ? `:${escapeIdent(token.name)}` : `:${escapeIdent(token.name)}(${token.data})`
     case 'pseudo-element':
-      return token.data === null ? `::${token.name}` : `::${token.name}(${token.data})`
+      return token.data === null ? `::${escapeIdent(token.name)}` : `::${escapeIdent(token.name)}(${token.data})`
     case 'descendant':
     case 'child':
     case 'parent':
@@ -82,13 +104,50 @@ function nsPrefix(ns: string | null): string {
   return `${escapeIdent(ns)}|`
 }
 
-// Valid CSS identifier chars: ASCII letters, digits, `-`, `_`, and any
-// non-ASCII (>= 0x80). Anything else needs an escape. `\W` rejects
-// non-ASCII, so we use an explicit positive set.
-const RE_INVALID_ID_CHAR = /[^\w°-￿-]/g
+function hexEscape(code: number): string {
+  return `\\${code === 0 ? 'fffd' : code.toString(16)} `
+}
 
+function isControl(code: number): boolean {
+  return code <= 0x1F || code === 0x7F
+}
+
+// Valid CSS identifier chars: ASCII letters, digits, `-`, `_`, and U+00B0
+// upward (the range the parser reads as name characters). Anything else is
+// backslash-escaped; control characters, a leading digit, a digit after a
+// leading `-`, and a lone `-` take a hex escape, since a backslash alone
+// would not read back as the same identifier (GHSA-4x64-245j-54h4).
 function escapeIdent(name: string): string {
-  if (name === '')
-    return ''
-  return name.replace(RE_INVALID_ID_CHAR, m => `\\${m}`)
+  let out = ''
+  let last = 0
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i)
+    const isDigit = c >= 0x30 && c <= 0x39
+    let escaped: string | undefined
+    if (isControl(c) || (isDigit && (i === 0 || (i === 1 && name.charCodeAt(0) === 0x2D))) || (i === 0 && c === 0x2D && name.length === 1))
+      escaped = hexEscape(c)
+    else if (!(isDigit || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || c === 0x5F || c === 0x2D || c >= 0xB0))
+      escaped = `\\${name[i]}`
+    if (escaped !== undefined) {
+      out += name.slice(last, i) + escaped
+      last = i + 1
+    }
+  }
+  return last === 0 ? name : out + name.slice(last)
+}
+
+// Contents of a double-quoted string: `\` and `"` take a backslash, control
+// characters a hex escape (a raw newline would end the string).
+function escapeString(value: string): string {
+  let out = ''
+  let last = 0
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i)
+    const escaped = isControl(c) ? hexEscape(c) : (c === 0x5C || c === 0x22) ? `\\${value[i]}` : undefined
+    if (escaped !== undefined) {
+      out += value.slice(last, i) + escaped
+      last = i + 1
+    }
+  }
+  return last === 0 ? value : out + value.slice(last)
 }

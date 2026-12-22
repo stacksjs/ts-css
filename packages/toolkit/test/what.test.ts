@@ -46,3 +46,47 @@ describe('what.isTraversal', () => {
     expect(isTraversal({ type: 'tag', name: 'a', namespace: null })).toBe(false)
   })
 })
+
+// The css-what 8.0.0 advisories (GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff,
+// GHSA-4x64-245j-54h4) apply to this port too: recursive parse/stringify
+// overflowed the stack, and stringify dropped escapes a name or value needs.
+describe('what: hostile selectors', () => {
+  const nested = (n: number, open = ':not('): string => open.repeat(n) + 'a' + ')'.repeat(n)
+
+  it('parses selectors nested far deeper than the call stack', () => {
+    let ast = parse(nested(100_000))
+    let depth = 0
+    while (ast[0]![0]!.type === 'pseudo') {
+      ast = (ast[0]![0] as any).data
+      depth++
+    }
+    expect(depth).toBe(100_000)
+    expect(ast).toEqual([[{ type: 'tag', name: 'a', namespace: null }]])
+  })
+
+  it('stringifies a deeply nested AST without overflowing', () => {
+    expect(stringify(parse(nested(100_000, ':is(')))).toBe(nested(100_000, ':is('))
+  })
+
+  it('still rejects an unclosed nested selector', () => {
+    expect(() => parse(':not(:is(a)')).toThrow('Unterminated parenthesis')
+  })
+
+  it('keeps nested whitespace and commas as before', () => {
+    expect(stringify(parse(':not( a > b , .c )'))).toBe(':not(a > b , .c)')
+    expect(stringify(parse('a:has(> img, + p) b'))).toBe('a:has( > img,  + p) b')
+  })
+
+  it('re-escapes names that would not read back as the same identifier', () => {
+    for (const input of ['.\\31 23', '#\\-1a', '.\\-', '.a\\{\\} body', ':not(.a\\}b)', ':a\\{b', '::a\\}b', '[a\\]b]'])
+      expect(parse(stringify(parse(input)))).toEqual(parse(input))
+    expect(stringify(parse('.\\31 23'))).toBe('.\\31 23')
+    expect(stringify(parse('.a\\{\\} body'))).toBe('.a\\{\\} body')
+  })
+
+  it('escapes backslashes, quotes and control characters in attribute values', () => {
+    for (const input of ['[a="\\\\"]', '[a="x\\a y"]', '[a="q\\"q"]', '[a="}body{color:red}"]'])
+      expect(parse(stringify(parse(input)))).toEqual(parse(input))
+    expect(stringify(parse('[a="x\\a y"]'))).toBe('[a="x\\a y"]')
+  })
+})

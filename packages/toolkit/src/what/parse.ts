@@ -80,8 +80,17 @@ function stripWS(selector: string, from: number): number {
   return from
 }
 
+// Pseudo-classes whose argument is itself a selector list.
+const SELECTOR_PSEUDOS = new Set(['is', 'not', 'where', 'has', 'matches', '-moz-any', '-webkit-any'])
+
+// Nested selector lists (`:not(:is(…))`) are parsed with an explicit stack,
+// not recursion, so a deeply nested selector cannot overflow the call stack
+// (the css-what 8.0.0 advisory GHSA-2xp8-p559-r942 applies to this port).
+interface OpenPseudo { subselects: Selector[][], tokens: Selector[], name: string }
+
 function parseSelectorImpl(subselects: Selector[][], selector: string, options: ParseOptions, startIndex: number): number {
   let tokens: Selector[] = []
+  const open: OpenPseudo[] = []
   let i = stripWS(selector, startIndex)
   const len = selector.length
   const xmlMode = options.xmlMode === true
@@ -96,7 +105,7 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
       let trimmed = i + 1
       while (trimmed < len && isWsCode(selector.charCodeAt(trimmed)))
         trimmed++
-      if (tokens.length === 0)
+      if (tokens.length === 0 && open.length === 0)
         return trimmed
       i = trimmed
       addTraversal(tokens, 'descendant')
@@ -185,7 +194,34 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
     }
 
     if (code === 58 /* : */) {
-      i = parsePseudo(selector, i, tokens, options)
+      if (selector.charCodeAt(i + 1) !== 58 /* : */) {
+        const r = readName(selector, i + 1)
+        const name = r.value.toLowerCase()
+        if (selector.charCodeAt(r.end) === 40 /* ( */ && SELECTOR_PSEUDOS.has(name)) {
+          open.push({ subselects, tokens, name })
+          subselects = []
+          tokens = []
+          i = stripWS(selector, r.end + 1)
+          continue
+        }
+      }
+      i = parsePseudo(selector, i, tokens)
+      continue
+    }
+
+    if (code === 41 /* ) */ && open.length > 0) {
+      if (tokens.length > 0) {
+        // Whitespace before `)` is not a descendant combinator.
+        if (tokens[tokens.length - 1]!.type === 'descendant')
+          tokens.pop()
+        subselects.push(tokens)
+      }
+      const data = subselects
+      const parent = open.pop()!
+      subselects = parent.subselects
+      tokens = parent.tokens
+      tokens.push({ type: 'pseudo', name: parent.name, data })
+      i++
       continue
     }
 
@@ -212,6 +248,8 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
       }
     }
   }
+  if (open.length > 0)
+    throw new Error('Unterminated parenthesis')
   if (tokens.length > 0)
     subselects.push(tokens)
   return i
@@ -303,7 +341,7 @@ function parseAttribute(selector: string, idx: number, tokens: Selector[], optio
   return i
 }
 
-function parsePseudo(selector: string, idx: number, tokens: Selector[], options: ParseOptions): number {
+function parsePseudo(selector: string, idx: number, tokens: Selector[]): number {
   if (selector.charCodeAt(idx + 1) === 58 /* : */) {
     let i = idx + 2
     const r = readName(selector, i)
@@ -326,14 +364,7 @@ function parsePseudo(selector: string, idx: number, tokens: Selector[], options:
     const end = findClose(selector, i)
     const inner = selector.slice(i + 1, end)
     i = end + 1
-    if (name === 'is' || name === 'not' || name === 'where' || name === 'has' || name === 'matches' || name === '-moz-any' || name === '-webkit-any') {
-      const sub: Selector[][] = []
-      parseSelectorImpl(sub, inner.trim(), options, 0)
-      tokens.push({ type: 'pseudo', name, data: sub })
-    }
-    else {
-      tokens.push({ type: 'pseudo', name, data: inner.trim() })
-    }
+    tokens.push({ type: 'pseudo', name, data: inner.trim() })
   }
   else {
     tokens.push({ type: 'pseudo', name, data: null })
