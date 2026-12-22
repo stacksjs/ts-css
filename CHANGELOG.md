@@ -1,3 +1,17 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.31...v0.3.32)
+
+## 🐛 Bug Fixes
+
+- **what**: parse and stringify nested selectors without recursion, and keep needed escapes ([317a424](https://github.com/stacksjs/ts-css/commit/317a424)) _(by glennmichael123)_
+
+## 🔧 Chores
+
+- **deps**: update css-what to 8.1.0 (#53) ([217aade](https://github.com/stacksjs/ts-css/commit/217aade)) _(by glennmichael123)_ ([#53](https://github.com/stacksjs/ts-css/issues/53))
+
+## Contributors
+
+- _glennmichael123_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.30...v0.3.31)
 
 ## 🐛 Bug Fixes
