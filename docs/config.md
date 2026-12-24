@@ -122,6 +122,26 @@ Preflight includes:
 - Default border styles
 - Form element normalization
 
+#### Selects
+
+The browser draws a plain `<select>`'s arrow hard against the border, and
+Safari and Chrome ignore `padding-right` for it. `form-select` replaces it; a
+project that styles its own controls turns `selectPreflight` on instead and
+gets an evenly spaced caret in the text's colour on every single-value select:
+
+```typescript
+import type { CssOptions } from '@stacksjs/ts-css/engine'
+import { selectPreflight, tailwindPreflight } from '@stacksjs/ts-css/engine'
+
+const config = {
+  preflights: [tailwindPreflight, selectPreflight],
+} satisfies CssOptions
+```
+
+It claims only the caret and the room for it, so `background:` and `padding:`
+shorthands of your own cannot remove either. `appearance-none` (draw your own),
+`appearance-auto` (the browser's) and `form-select` opt a select out.
+
 ### minify
 
 -**Type:**`boolean`
