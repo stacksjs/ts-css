@@ -1,3 +1,14 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.33...v0.3.34)
+
+## ✨ Features
+
+- **forms**: selectPreflight, one evenly spaced caret for every plain select ([1c95cb8](https://github.com/stacksjs/ts-css/commit/1c95cb8)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+- _Chris Breuer_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.32...v0.3.33)
 
 ## 🐛 Bug Fixes
