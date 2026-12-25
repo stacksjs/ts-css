@@ -905,19 +905,30 @@ export const fontSizeRule: UtilityRule = (parsed, config) => {
   }
 }
 
+/** What a weight can be when it is a word, CSS-wide keywords included. */
+const FONT_WEIGHT_KEYWORDS: ReadonlySet<string> = new Set(['normal', 'bold', 'bolder', 'lighter', 'inherit', 'initial', 'unset', 'revert', 'revert-layer'])
+
+/**
+ * Whether an arbitrary `font-[...]` names a typeface. A name starts with a
+ * letter or a quote; a function (`var()`, `calc()`) is taken for a weight.
+ */
+function isFontFamily(value: string): boolean {
+  return /^(?:["']|[a-z_-])/i.test(value) && !/^[\w-]+\(/.test(value) && !/^-?[\d.]/.test(value) && !FONT_WEIGHT_KEYWORDS.has(value.toLowerCase())
+}
+
 export const fontWeightRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'font' && parsed.value) {
     // Handle arbitrary values. Type hints disambiguate the CSS property:
     //   font-[family-name:Inter_Tight] → font-family
     //   font-[string:"Press Start"]    → font-family (same vibe)
-    //   font-[600]                     → font-weight (default)
     //   font-[number:800]              → font-weight
+    // Without one, the value says which it is:
+    //   font-[600], font-[var(--w)]    → font-weight
+    //   font-[Arial], font-['Inter']   → font-family
     if (parsed.arbitrary) {
       const hint = parsed.typeHint
-      const out: Record<string, string> = hint === 'family-name' || hint === 'string'
-        ? { 'font-family': parsed.value }
-        : { 'font-weight': parsed.value }
-      return out
+      const isFamily = hint ? hint === 'family-name' || hint === 'string' : isFontFamily(parsed.value)
+      return { [isFamily ? 'font-family' : 'font-weight']: parsed.value }
     }
     const weights: Record<string, string> = {
       thin: '100',

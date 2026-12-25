@@ -64,6 +64,20 @@ describe('Typography Utilities', () => {
       expect(gen.toCSS(false)).toContain("font-family: 'Press Start 2P';")
     })
 
+    it.each([
+      ['font-[Arial]', 'font-family: Arial;'],
+      ['font-[Inter,sans-serif]', 'font-family: Inter,sans-serif;'],
+      ['font-["Open_Sans"]', 'font-family: "Open Sans";'],
+      ['font-[number:var(--w)]', 'font-weight: var(--w);'],
+      ['font-[bolder]', 'font-weight: bolder;'],
+      ['font-[inherit]', 'font-weight: inherit;'],
+      ['font-[calc(var(--w)+100)]', 'font-weight: calc('],
+    ])('tells a family from a weight without a hint: %s', (className, declaration) => {
+      const gen = new CSSGenerator(defaultConfig)
+      gen.generate(className)
+      expect(gen.toCSS(false)).toContain(declaration)
+    })
+
     it('routes font-[string:...] to font-family', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('font-[string:IBM_Plex_Mono]')
@@ -708,8 +722,7 @@ describe('Typography Utilities', () => {
       it('should handle font family with spaces', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('font-[\'Comic_Sans_MS\']')
-        const css = gen.toCSS(false)
-        expect(css.length).toBeGreaterThan(0)
+        expect(gen.toCSS(false)).toContain('font-family: \'Comic Sans MS\';')
       })
     })
   })
