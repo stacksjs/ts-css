@@ -1,6 +1,6 @@
 import type { UtilityRule } from './rules'
 import { TRANSFORM_2D, TRANSFORM_3D } from './composed'
-import { fractionToPercent } from './format'
+import { fractionToPercent, negate } from './format'
 
 // The utilities whose variable holds the whole function; see TRANSFORM_2D.
 const TRANSFORM_3D_FNS: Record<string, string> = {
@@ -196,7 +196,7 @@ export const translateRule: UtilityRule = (parsed, config) => {
   let value: string | undefined
   if (parsed.value.startsWith('-')) {
     const resolved = getTranslateValue(parsed.value.slice(1))
-    value = resolved === undefined ? undefined : `-${resolved}`
+    value = resolved === undefined ? undefined : negate(resolved)
   }
   else {
     value = getTranslateValue(parsed.value)

@@ -1,6 +1,7 @@
 import type { UtilityRule } from './rules'
 import { FONT_VARIANT_LIGATURES, FONT_VARIANT_NUMERIC } from './composed'
 import { resolveColorValue, themeColorValue } from './rules'
+import { negate } from './format'
 
 const FONT_STYLE_STYLES: Record<string, string> = {
   'italic': 'italic',
@@ -360,7 +361,7 @@ export const textIndentRule: UtilityRule = (parsed, config) => {
     }
     if (parsed.value.startsWith('-')) {
       const spacing = resolve(parsed.value.slice(1))
-      return spacing !== undefined ? { 'text-indent': `-${spacing}` } : undefined
+      return spacing !== undefined ? { 'text-indent': negate(spacing) } : undefined
     }
     const spacing = resolve(parsed.value)
     return spacing !== undefined ? { 'text-indent': spacing } : undefined

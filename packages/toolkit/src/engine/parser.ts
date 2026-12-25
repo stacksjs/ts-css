@@ -1,4 +1,5 @@
 import type { AttributifyConfig, BracketSyntaxConfig, ParsedClass } from './types'
+import { negate } from './format'
 
 /**
  * Module-level caches are shared by every generator in the process and live
@@ -1449,7 +1450,7 @@ function parseClassImpl(className: string): Omit<ParsedClass, 'base'> {
     const isNegative = utilityRaw.startsWith('-')
     const utilityName = isNegative ? utilityRaw.slice(1) : utilityRaw
     let value = convertArbitraryUnderscores(bracketValue)
-    if (isNegative) value = value.startsWith('-') ? value : `-${value}`
+    if (isNegative) value = negate(value)
     return {
       raw: className,
       variants,
@@ -1491,7 +1492,7 @@ function parseClassImpl(className: string): Omit<ParsedClass, 'base'> {
       value = typeHintMatch[2]
     }
 
-    if (isNegative) value = value.startsWith('-') ? value : `-${value}`
+    if (isNegative) value = negate(value)
 
     return {
       raw: className,

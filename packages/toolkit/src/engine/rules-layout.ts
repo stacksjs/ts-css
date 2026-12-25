@@ -1,6 +1,6 @@
 import { themeColorValue } from './rules'
 import type { UtilityRule } from './rules'
-import { fractionToPercent } from './format'
+import { fractionToPercent, negate } from './format'
 
 const COLUMN_FILL_VALUES: Record<string, string> = {
   'column-fill-auto': 'auto',
@@ -416,7 +416,7 @@ export const insetRule: UtilityRule = (parsed, config) => {
       value = `${-numericPart}%`
     }
     else {
-      value = resolved.startsWith('-') ? resolved : `-${resolved}`
+      value = negate(resolved)
     }
   }
   else {

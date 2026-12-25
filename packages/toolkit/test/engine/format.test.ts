@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
-import { formatNumber, fractionToPercent } from '../../src/engine/format'
+import { formatNumber, fractionToPercent, negate } from '../../src/engine/format'
 import { CSSGenerator } from '../../src/engine/generator'
 
 function css(className: string): string {
@@ -94,5 +94,45 @@ describe('cascade ranking', () => {
     const out = rank('rounded-tl-lg', 'rounded-t-lg', 'rounded-lg')
     expect(out.indexOf('.rounded-lg')).toBeLessThan(out.indexOf('.rounded-t-lg'))
     expect(out.indexOf('.rounded-t-lg')).toBeLessThan(out.indexOf('.rounded-tl-lg'))
+  })
+})
+
+describe('negative values', () => {
+  it('puts a minus sign in front of numbers only', () => {
+    expect(negate('1rem')).toBe('-1rem')
+    expect(negate('0')).toBe('0')
+    expect(negate('-5px')).toBe('-5px')
+    expect(negate('calc(100% - 1rem)')).toBe('calc(calc(100% - 1rem) * -1)')
+    expect(negate('var(--x)')).toBe('calc(var(--x) * -1)')
+  })
+
+  // `-calc(...)` and `-var(...)` are invalid, so the browser drops them.
+  it.each([
+    ['-mt-[calc(1rem+2px)]', 'margin-top: calc(calc(1rem + 2px) * -1);'],
+    ['-mx-[var(--gutter)]', 'margin-left: calc(var(--gutter) * -1);'],
+    ['-top-[min(1rem,2vw)]', 'top: calc(min(1rem, 2vw) * -1);'],
+    ['-translate-x-[calc(50%+1px)]', '--tc-translate-x: calc(calc(50% + 1px) * -1);'],
+    ['-rotate-[var(--angle)]', '--tc-rotate: calc(var(--angle) * -1);'],
+    ['-indent-[var(--x)]', 'text-indent: calc(var(--x) * -1);'],
+    ['hover:-mt-[var(--x)]', 'margin-top: calc(var(--x) * -1);'],
+  ])('%s multiplies what a function returns', (className, declaration) => {
+    expect(css(className)).toContain(declaration)
+  })
+
+  it('negates a function from the theme', () => {
+    const gen = new CSSGenerator({
+      ...defaultConfig,
+      theme: { ...defaultConfig.theme, spacing: { ...defaultConfig.theme.spacing, safe: 'env(safe-area-inset-top)' } },
+    })
+    for (const className of ['-mt-safe', '-top-safe', '-translate-y-safe', '-indent-safe', '-space-y-safe'])
+      gen.generate(className)
+    const sheet = gen.toCSS(false)
+    expect(sheet.match(/calc\(env\(safe-area-inset-top\) \* -1\)/g)).toHaveLength(6)
+    expect(sheet).not.toContain('-env(')
+  })
+
+  it('still has no negative padding', () => {
+    for (const className of ['-p-4', '-p-[10px]', '-px-[var(--x)]'])
+      expect(css(className)).toBe('')
   })
 })

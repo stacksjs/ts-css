@@ -3,6 +3,7 @@ import { colorModifierSlashIndex } from './color-modifier'
 import { GRADIENT_STOPS } from './composed'
 import { resolveColorValue, resolveSizeToken, themeColorValue } from './rules'
 import { BOX_SHADOW_LAYERS } from './shadow-layers'
+import { negate } from './format'
 
 const MIN_MAX_SIZING_MINMAXMAP: Record<string, string> = {
   '0': '0',
@@ -194,7 +195,7 @@ function resolveSpaceToken(
     resolved = `${Number.parseFloat(token) * 0.25}rem`
   if (resolved === undefined)
     return undefined
-  return negative ? `-${resolved}` : resolved
+  return negative ? negate(resolved) : resolved
 }
 
 // Space utilities (child spacing)

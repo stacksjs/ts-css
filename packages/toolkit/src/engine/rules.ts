@@ -11,7 +11,7 @@ import { interactivityRules } from './rules-interactivity'
 import { layoutRules } from './rules-layout'
 import { transformsRules } from './rules-transforms'
 import { typographyRules } from './rules-typography'
-import { fractionToPercent } from './format'
+import { fractionToPercent, negate } from './format'
 
 const FLEX_DIRECTION_DIRECTIONS: Record<string, string> = {
   'flex-row': 'row',
@@ -290,10 +290,10 @@ export const spacingRule: UtilityRule = (parsed, config) => {
 
   // Handle negative values. Negative padding is invalid CSS (Tailwind has
   // no -p-* utilities); only margins may go negative.
+  if (parsed.utility.charCodeAt(0) === 112 /* p */ && (parsed.value.startsWith('-') || parsed.base.startsWith('-')))
+    return undefined
   let value: string | undefined
   if (parsed.value.startsWith('-')) {
-    if (parsed.utility.charCodeAt(0) === 112) // 'p'
-      return undefined
     const positiveValue = parsed.value.slice(1)
     // Special case: -0 should just be 0
     if (positiveValue === '0') {
@@ -301,7 +301,7 @@ export const spacingRule: UtilityRule = (parsed, config) => {
     }
     else {
       const resolved = resolve(positiveValue)
-      value = resolved === undefined ? undefined : `-${resolved}`
+      value = resolved === undefined ? undefined : negate(resolved)
     }
   }
   else {

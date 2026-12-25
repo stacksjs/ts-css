@@ -29,3 +29,16 @@ export function formatNumber(value: number): string {
     return String(value)
   return value.toFixed(6).replace(/\.?0+$/, '')
 }
+
+/**
+ * The negative of a CSS value.
+ *
+ * A minus sign only works in front of a number: `-calc(1rem)` and `-var(--x)`
+ * are invalid, and the browser drops the declaration. A value that is
+ * negative already, like the one in `-mt-[-5px]`, stays as it is.
+ */
+export function negate(value: string): string {
+  if (value === '0' || value.startsWith('-'))
+    return value
+  return value.includes('(') ? `calc(${value} * -1)` : `-${value}`
+}
