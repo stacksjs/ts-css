@@ -62,6 +62,25 @@ describe('utilities that share a property', () => {
     })
   })
 
+  describe('gradient', () => {
+    it('keeps the via color whatever the order of the classes', () => {
+      for (const classes of ['from-black via-[red] to-white', 'to-white via-[red] from-black', 'via-[red] to-white from-black'])
+        expect(computed(classes, '--tc-gradient-stops')).toBe(computed('from-black via-[red] to-white', '--tc-gradient-stops'))
+      expect(computed('from-[blue] via-[red] to-[lime]', '--tc-gradient-stops')).toBe('blue, red, lime')
+    })
+
+    it('has two stops without a via color, and fades where one is missing', () => {
+      expect(computed('from-[blue] to-[lime]', '--tc-gradient-stops')).toBe('blue, lime')
+      expect(computed('from-[blue]', '--tc-gradient-stops')).toBe('blue, transparent')
+      expect(computed('via-[red]', '--tc-gradient-stops')).toBe('transparent, red, transparent')
+    })
+
+    it('leaves the other colors alone under a variant', () => {
+      const [, body] = /\.hover\\:from-black:hover \{([^}]*)\}/.exec(sheet('hover:from-black to-white'))!
+      expect(body).not.toContain('--tc-gradient-to:')
+    })
+  })
+
   describe('variables stay on their element', () => {
     it('registers the variables in use, once each', () => {
       const css = sheet('rotate-45 rotate-90 hover:rotate-12')

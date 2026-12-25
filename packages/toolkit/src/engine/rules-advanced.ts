@@ -1,5 +1,6 @@
 import type { UtilityRule } from './rules'
 import { colorModifierSlashIndex } from './color-modifier'
+import { GRADIENT_STOPS } from './composed'
 import { resolveColorValue, resolveSizeToken, themeColorValue } from './rules'
 import { BOX_SHADOW_LAYERS } from './shadow-layers'
 
@@ -477,36 +478,16 @@ export const gradientStopsRule: UtilityRule = (parsed, config) => {
     return undefined
   }
 
-  if (parsed.utility === 'from' && parsed.value) {
-    const color = getColor(parsed.value)
-    if (color === undefined)
-      return undefined
-    return {
-      '--tc-gradient-from': color,
-      '--tc-gradient-to': 'rgb(255 255 255 / 0)',
-      '--tc-gradient-stops': 'var(--tc-gradient-from), var(--tc-gradient-to)',
-    } as Record<string, string>
-  }
-
-  if (parsed.utility === 'via' && parsed.value) {
-    const color = getColor(parsed.value)
-    if (color === undefined)
-      return undefined
-    return {
-      '--tc-gradient-to': 'rgb(255 255 255 / 0)',
-      '--tc-gradient-stops': `var(--tc-gradient-from), ${color}, var(--tc-gradient-to)`,
-    } as Record<string, string>
-  }
-
-  if (parsed.utility === 'to' && parsed.value) {
-    const color = getColor(parsed.value)
-    if (color === undefined)
-      return undefined
-    return {
-      '--tc-gradient-to': color,
-      '--tc-gradient-stops': 'var(--tc-gradient-from), var(--tc-gradient-to)',
-    } as Record<string, string>
-  }
+  const { utility } = parsed
+  if (!parsed.value || (utility !== 'from' && utility !== 'via' && utility !== 'to'))
+    return undefined
+  const color = getColor(parsed.value)
+  if (color === undefined)
+    return undefined
+  return {
+    [`--tc-gradient-${utility}`]: utility === 'via' ? `${color},` : color,
+    '--tc-gradient-stops': GRADIENT_STOPS,
+  } as Record<string, string>
 }
 
 // Flex order
