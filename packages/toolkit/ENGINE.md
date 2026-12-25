@@ -358,6 +358,13 @@ Starting angles: `bg-conic-from-{t,tr,r,br,b,bl,l,tl}`.
 | `perspective-*` | 3D perspective |
 | `backface-visible`, `backface-hidden` | Backface visibility |
 
+Transforms combine on one element, whatever their order, and stay on it:
+elements inside do not take them over.
+
+```html
+<div class="translate-x-4 rotate-45 scale-110">
+```
+
 ### Interactivity
 
 | Utility | CSS |
@@ -575,6 +582,13 @@ Use brackets for any CSS value:
 ```html
 <div class="text-[color:var(--brand)]">
 <div class="text-[length:var(--size)]">
+```
+
+`font-[...]` tells a family (`font-[Arial]`) from a weight (`font-[600]`) by
+itself. A variable is taken for a weight, so say when it holds a family:
+
+```html
+<div class="font-[family-name:var(--heading)]">
 ```
 
 ## Important Modifier
