@@ -72,7 +72,7 @@ describe('Modifiers', () => {
       it('should work with transform utilities', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('!rotate-45')
-        expect(gen.toCSS(false)).toContain('transform: rotate(45deg) !important;')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 45deg !important;')
       })
 
       it('should work with opacity', () => {

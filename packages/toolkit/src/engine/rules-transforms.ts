@@ -1,17 +1,20 @@
 import type { UtilityRule } from './rules'
+import { TRANSFORM_2D, TRANSFORM_3D } from './composed'
 import { fractionToPercent } from './format'
 
-const ROTATE_FNS: Record<string, string> = {
-  'rotate': 'rotate',
+// The utilities whose variable holds the whole function; see TRANSFORM_2D.
+const TRANSFORM_3D_FNS: Record<string, string> = {
+  'translate-z': 'translateZ',
   'rotate-x': 'rotateX',
   'rotate-y': 'rotateY',
   'rotate-z': 'rotateZ',
+  'scale-z': 'scaleZ',
 }
 
-const TRANSLATE_FNS: Record<string, string> = {
-  'translate-x': 'translateX',
-  'translate-y': 'translateY',
-  'translate-z': 'translateZ',
+/** Set one part of the element's transform, leaving the others in place. */
+function transformPart(utility: string, value: string): Record<string, string> {
+  const fn = TRANSFORM_3D_FNS[utility]
+  return { [`--tc-${utility}`]: fn ? `${fn}(${value})` : value, 'transform': TRANSFORM_2D }
 }
 
 const BACKFACE_VISIBILITY_VALUES: Record<string, string> = {
@@ -88,20 +91,6 @@ const ANIMATION_TIMING_VALUES: Record<string, string> = {
 
 // Transform, Transition, Animation utilities
 
-/**
- * The composed `transform` value shared by transform / transform-cpu.
- *
- * Every var carries an identity fallback. Nothing declares these custom
- * properties — the translate, rotate, scale and skew utilities each write the
- * `transform` property directly — and a single unresolved var makes the whole
- * declaration invalid at computed-value time — so `transform` and
- * `transform-gpu` used to be dropped entirely by the browser instead of
- * establishing the containing block / stacking context they exist for.
- */
-const TRANSFORM_FUNCTIONS = 'rotate(var(--tc-rotate, 0deg)) skewX(var(--tc-skew-x, 0deg)) skewY(var(--tc-skew-y, 0deg)) scaleX(var(--tc-scale-x, 1)) scaleY(var(--tc-scale-y, 1))'
-export const TRANSFORM_2D: string = `translate(var(--tc-translate-x, 0), var(--tc-translate-y, 0)) ${TRANSFORM_FUNCTIONS}`
-export const TRANSFORM_3D: string = `translate3d(var(--tc-translate-x, 0), var(--tc-translate-y, 0), 0) ${TRANSFORM_FUNCTIONS}`
-
 const TRANSFORM_VALUES: Record<string, string> = {
   'transform': TRANSFORM_2D,
   'transform-cpu': TRANSFORM_2D,
@@ -116,14 +105,29 @@ export const transformRule: UtilityRule = (parsed) => {
 
 // A bare scale token is a percentage number (scale-150 -> 1.5). Unknown
 // words previously coerced through Number() and emitted transform: scale(NaN).
-function scaleTransform(fn: string, parsed: { value?: string, arbitrary: boolean }): Record<string, string> | undefined {
+function scaleToken(parsed: { value?: string, arbitrary: boolean }): string | undefined {
   if (!parsed.value)
-    return { transform: `${fn}(1)` }
+    return '1'
   if (parsed.arbitrary)
-    return { transform: `${fn}(${parsed.value})` }
+    return parsed.value
   if (/^-?\d+(?:\.\d+)?$/.test(parsed.value))
-    return { transform: `${fn}(${Number(parsed.value) / 100})` }
+    return String(Number(parsed.value) / 100)
   return undefined
+}
+
+/** Split `1.5,2` into its two axes; a comma inside a function is not one. */
+function splitAxes(value: string): [string, string] {
+  let depth = 0
+  for (let i = 0; i < value.length; i++) {
+    const character = value[i]
+    if (character === '(')
+      depth++
+    else if (character === ')')
+      depth--
+    else if (character === ',' && depth === 0)
+      return [value.slice(0, i).trim(), value.slice(i + 1).trim()]
+  }
+  return [value, value]
 }
 
 // A bare angle token is a number (deg implied) or a number with an explicit
@@ -140,24 +144,24 @@ function angleToken(parsed: { value?: string, arbitrary: boolean }): string | un
 }
 
 export const scaleRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'scale')
-    return scaleTransform('scale', parsed)
-  if (parsed.utility === 'scale-x')
-    return scaleTransform('scaleX', parsed)
-  if (parsed.utility === 'scale-y')
-    return scaleTransform('scaleY', parsed)
-  if (parsed.utility === 'scale-z')
-    return scaleTransform('scaleZ', parsed)
+  const { utility } = parsed
+  if (utility !== 'scale' && utility !== 'scale-x' && utility !== 'scale-y' && utility !== 'scale-z')
+    return undefined
+  const value = scaleToken(parsed)
+  if (value === undefined)
+    return undefined
+  if (utility !== 'scale')
+    return transformPart(utility, value)
+  const [x, y] = splitAxes(value)
+  return { '--tc-scale-x': x, '--tc-scale-y': y, 'transform': TRANSFORM_2D } as Record<string, string>
 }
 
 export const rotateRule: UtilityRule = (parsed) => {
-  if (!parsed.value)
-    return undefined
-  const fn = ROTATE_FNS[parsed.utility]
-  if (!fn)
+  const { utility } = parsed
+  if (!parsed.value || (utility !== 'rotate' && utility !== 'rotate-x' && utility !== 'rotate-y' && utility !== 'rotate-z'))
     return undefined
   const value = angleToken(parsed)
-  return value !== undefined ? { transform: `${fn}(${value})` } : undefined
+  return value !== undefined ? transformPart(utility, value) : undefined
 }
 
 export const translateRule: UtilityRule = (parsed, config) => {
@@ -185,8 +189,8 @@ export const translateRule: UtilityRule = (parsed, config) => {
     return undefined
   }
 
-  const fn = TRANSLATE_FNS[parsed.utility]
-  if (!fn || !parsed.value)
+  const { utility } = parsed
+  if (!parsed.value || (utility !== 'translate-x' && utility !== 'translate-y' && utility !== 'translate-z'))
     return undefined
 
   let value: string | undefined
@@ -197,18 +201,14 @@ export const translateRule: UtilityRule = (parsed, config) => {
   else {
     value = getTranslateValue(parsed.value)
   }
-  return value !== undefined ? { transform: `${fn}(${value})` } : undefined
+  return value !== undefined ? transformPart(utility, value) : undefined
 }
 
 export const skewRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'skew-x' && parsed.value) {
-    const value = angleToken(parsed)
-    return value !== undefined ? { transform: `skewX(${value})` } : undefined
-  }
-  if (parsed.utility === 'skew-y' && parsed.value) {
-    const value = angleToken(parsed)
-    return value !== undefined ? { transform: `skewY(${value})` } : undefined
-  }
+  if (!parsed.value || (parsed.utility !== 'skew-x' && parsed.utility !== 'skew-y'))
+    return undefined
+  const value = angleToken(parsed)
+  return value !== undefined ? transformPart(parsed.utility, value) : undefined
 }
 
 export const transformOriginRule: UtilityRule = (parsed) => {

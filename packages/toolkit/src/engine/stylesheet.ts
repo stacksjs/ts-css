@@ -1,5 +1,6 @@
 import type { CSSGenerator } from './generator'
 import type { Theme } from './types'
+import { collectComposedVariables, composedVariablesToCSS } from './composed'
 
 /**
  * Processing an authored stylesheet.
@@ -102,6 +103,7 @@ function declarationsToCSS(properties: Record<string, string>, indent: string): 
 export function expandApply(css: string, generator: CSSGenerator): { css: string, unknown: string[] } {
   const unknown: string[] = []
   const trailing: string[] = []
+  const composedVariables = new Set<string>()
 
   // The selector of the block each @apply sits in, found by counting braces
   // back from the match. Good enough for authored component CSS, and it never
@@ -146,6 +148,7 @@ export function expandApply(css: string, generator: CSSGenerator): { css: string
       const escaped = generator.escapeSelector(utility)
       for (const rule of rules) {
         const selector = hostSelector(host, rule.selector, escaped)
+        collectComposedVariables(rule.properties, composedVariables)
         const plain = selector === host && !rule.mediaQuery && !rule.childSelector
         if (plain) {
           inline.push(declarationsToCSS(rule.properties, indent))
@@ -162,6 +165,9 @@ export function expandApply(css: string, generator: CSSGenerator): { css: string
     }
     return inline.join(`\n${indent}`)
   })
+
+  if (composedVariables.size > 0)
+    trailing.push(composedVariablesToCSS(composedVariables))
 
   return {
     css: trailing.length > 0 ? `${expanded}\n\n${trailing.join('\n\n')}` : expanded,

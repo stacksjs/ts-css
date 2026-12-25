@@ -419,19 +419,19 @@ describe('Arbitrary Values and Properties', () => {
       it('should handle deg units', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[17deg]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(17deg);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 17deg;')
       })
 
       it('should handle rad units', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[1.5rad]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(1.5rad);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 1.5rad;')
       })
 
       it('should handle turn units', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[0.25turn]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(0.25turn);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 0.25turn;')
       })
     })
 

@@ -196,7 +196,7 @@ describe('Spacing Utilities', () => {
     it('-translate-x-[50%] generates negative translate', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('-translate-x-[50%]')
-      expect(gen.toCSS(false)).toContain('translateX(-50%)')
+      expect(gen.toCSS(false)).toContain('--tc-translate-x: -50%;')
     })
 
     it('-top-[5rem] emits negative position offset', () => {

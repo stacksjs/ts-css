@@ -8,31 +8,31 @@ describe('Transform Utilities', () => {
     it('should generate scale-150', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('scale-150')
-      expect(gen.toCSS(false)).toContain('transform: scale(1.5);')
+      expect(gen.toCSS(false)).toContain('--tc-scale-x: 1.5;\n  --tc-scale-y: 1.5;')
     })
 
     it('should generate scale-0', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('scale-0')
-      expect(gen.toCSS(false)).toContain('transform: scale(0);')
+      expect(gen.toCSS(false)).toContain('--tc-scale-x: 0;\n  --tc-scale-y: 0;')
     })
 
     it('should generate scale-x-50', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('scale-x-50')
-      expect(gen.toCSS(false)).toContain('transform: scaleX(0.5);')
+      expect(gen.toCSS(false)).toContain('--tc-scale-x: 0.5;')
     })
 
     it('should generate scale-y-125', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('scale-y-125')
-      expect(gen.toCSS(false)).toContain('transform: scaleY(1.25);')
+      expect(gen.toCSS(false)).toContain('--tc-scale-y: 1.25;')
     })
 
     it('should generate scale-z-150', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('scale-z-150')
-      expect(gen.toCSS(false)).toContain('transform: scaleZ(1.5);')
+      expect(gen.toCSS(false)).toContain('--tc-scale-z: scaleZ(1.5);')
     })
   })
 
@@ -40,19 +40,19 @@ describe('Transform Utilities', () => {
     it('should generate rotate-45', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('rotate-45')
-      expect(gen.toCSS(false)).toContain('transform: rotate(45deg);')
+      expect(gen.toCSS(false)).toContain('--tc-rotate: 45deg;')
     })
 
     it('should generate rotate-90', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('rotate-90')
-      expect(gen.toCSS(false)).toContain('transform: rotate(90deg);')
+      expect(gen.toCSS(false)).toContain('--tc-rotate: 90deg;')
     })
 
     it('should generate rotate-180', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('rotate-180')
-      expect(gen.toCSS(false)).toContain('transform: rotate(180deg);')
+      expect(gen.toCSS(false)).toContain('--tc-rotate: 180deg;')
     })
   })
 
@@ -60,19 +60,19 @@ describe('Transform Utilities', () => {
     it('should generate rotate-x-45', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('rotate-x-45')
-      expect(gen.toCSS(false)).toContain('transform: rotateX(45deg);')
+      expect(gen.toCSS(false)).toContain('--tc-rotate-x: rotateX(45deg);')
     })
 
     it('should generate rotate-y-90', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('rotate-y-90')
-      expect(gen.toCSS(false)).toContain('transform: rotateY(90deg);')
+      expect(gen.toCSS(false)).toContain('--tc-rotate-y: rotateY(90deg);')
     })
 
     it('should generate rotate-z-180', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('rotate-z-180')
-      expect(gen.toCSS(false)).toContain('transform: rotateZ(180deg);')
+      expect(gen.toCSS(false)).toContain('--tc-rotate-z: rotateZ(180deg);')
     })
   })
 
@@ -80,13 +80,13 @@ describe('Transform Utilities', () => {
     it('should generate translate-x-4', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('translate-x-4')
-      expect(gen.toCSS(false)).toContain('transform: translateX(1rem);')
+      expect(gen.toCSS(false)).toContain('--tc-translate-x: 1rem;')
     })
 
     it('should generate translate-y-8', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('translate-y-8')
-      expect(gen.toCSS(false)).toContain('transform: translateY(2rem);')
+      expect(gen.toCSS(false)).toContain('--tc-translate-y: 2rem;')
     })
 
     it('should parse negative translate-x', () => {
@@ -105,13 +105,13 @@ describe('Transform Utilities', () => {
     it('should generate negative translate-x CSS', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('-translate-x-4')
-      expect(gen.toCSS(false)).toContain('transform: translateX(-1rem);')
+      expect(gen.toCSS(false)).toContain('--tc-translate-x: -1rem;')
     })
 
     it('should generate translate-z-4', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('translate-z-4')
-      expect(gen.toCSS(false)).toContain('transform: translateZ(1rem);')
+      expect(gen.toCSS(false)).toContain('--tc-translate-z: translateZ(1rem);')
     })
   })
 
@@ -119,13 +119,13 @@ describe('Transform Utilities', () => {
     it('should generate skew-x-3', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('skew-x-3')
-      expect(gen.toCSS(false)).toContain('transform: skewX(3deg);')
+      expect(gen.toCSS(false)).toContain('--tc-skew-x: 3deg;')
     })
 
     it('should generate skew-y-6', () => {
       const gen = new CSSGenerator(defaultConfig)
       gen.generate('skew-y-6')
-      expect(gen.toCSS(false)).toContain('transform: skewY(6deg);')
+      expect(gen.toCSS(false)).toContain('--tc-skew-y: 6deg;')
     })
   })
 
@@ -154,25 +154,25 @@ describe('Transform Utilities', () => {
       it('should handle arbitrary scale', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('scale-[1.15]')
-        expect(gen.toCSS(false)).toContain('transform: scale(1.15);')
+        expect(gen.toCSS(false)).toContain('--tc-scale-x: 1.15;\n  --tc-scale-y: 1.15;')
       })
 
       it('should handle arbitrary rotate', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[17deg]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(17deg);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 17deg;')
       })
 
       it('should handle arbitrary translate', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('translate-x-[45px]')
-        expect(gen.toCSS(false)).toContain('transform: translateX(45px);')
+        expect(gen.toCSS(false)).toContain('--tc-translate-x: 45px;')
       })
 
       it('should handle arbitrary skew', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('skew-x-[15deg]')
-        expect(gen.toCSS(false)).toContain('transform: skewX(15deg);')
+        expect(gen.toCSS(false)).toContain('--tc-skew-x: 15deg;')
       })
     })
 
@@ -292,25 +292,25 @@ describe('Transform Utilities', () => {
       it('should handle negative scale', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('-scale-x-100')
-        expect(gen.toCSS(false)).toContain('transform: scaleX(-1);')
+        expect(gen.toCSS(false)).toContain('--tc-scale-x: -1;')
       })
 
       it('should handle negative rotate', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('-rotate-45')
-        expect(gen.toCSS(false)).toContain('transform: rotate(-45deg);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: -45deg;')
       })
 
       it('should handle negative translate-y', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('-translate-y-4')
-        expect(gen.toCSS(false)).toContain('transform: translateY(-1rem);')
+        expect(gen.toCSS(false)).toContain('--tc-translate-y: -1rem;')
       })
 
       it('should handle negative skew', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('-skew-x-3')
-        expect(gen.toCSS(false)).toContain('transform: skewX(-3deg);')
+        expect(gen.toCSS(false)).toContain('--tc-skew-x: -3deg;')
       })
     })
 
@@ -352,7 +352,7 @@ describe('Transform Utilities', () => {
         gen.generate('md:scale-110')
         const css = gen.toCSS(false)
         expect(css).toContain('@media (min-width: 768px)')
-        expect(css).toContain('transform: scale(1.1);')
+        expect(css).toContain('--tc-scale-x: 1.1;\n  --tc-scale-y: 1.1;')
       })
 
       it('should handle rotate with hover variant', () => {
@@ -360,7 +360,7 @@ describe('Transform Utilities', () => {
         gen.generate('hover:rotate-90')
         const css = gen.toCSS(false)
         expect(css).toContain(':hover')
-        expect(css).toContain('transform: rotate(90deg);')
+        expect(css).toContain('--tc-rotate: 90deg;')
       })
 
       it('should handle translate with dark mode variant', () => {
@@ -368,7 +368,7 @@ describe('Transform Utilities', () => {
         gen.generate('dark:translate-x-4')
         const css = gen.toCSS(false)
         expect(css).toContain('.dark')
-        expect(css).toContain('transform: translateX(1rem);')
+        expect(css).toContain('--tc-translate-x: 1rem;')
       })
     })
 
@@ -376,25 +376,25 @@ describe('Transform Utilities', () => {
       it('should handle scale-0', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('scale-0')
-        expect(gen.toCSS(false)).toContain('transform: scale(0);')
+        expect(gen.toCSS(false)).toContain('--tc-scale-x: 0;\n  --tc-scale-y: 0;')
       })
 
       it('should handle rotate-0', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-0')
-        expect(gen.toCSS(false)).toContain('transform: rotate(0deg);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 0deg;')
       })
 
       it('should handle very large rotate', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[720deg]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(720deg);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 720deg;')
       })
 
       it('should handle fractional rotate', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[0.5deg]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(0.5deg);')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: 0.5deg;')
       })
     })
 
@@ -402,19 +402,19 @@ describe('Transform Utilities', () => {
       it('should handle scale with CSS variable', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('scale-[var(--scale)]')
-        expect(gen.toCSS(false)).toContain('transform: scale(var(--scale));')
+        expect(gen.toCSS(false)).toContain('--tc-scale-x: var(--scale);\n  --tc-scale-y: var(--scale);')
       })
 
       it('should handle rotate with CSS variable', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('rotate-[var(--rotation)]')
-        expect(gen.toCSS(false)).toContain('transform: rotate(var(--rotation));')
+        expect(gen.toCSS(false)).toContain('--tc-rotate: var(--rotation);')
       })
 
       it('should handle translate with calc', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('translate-x-[calc(100%+1rem)]')
-        expect(gen.toCSS(false)).toContain('transform: translateX(calc(100% + 1rem));')
+        expect(gen.toCSS(false)).toContain('--tc-translate-x: calc(100% + 1rem);')
       })
     })
 
@@ -422,27 +422,27 @@ describe('Transform Utilities', () => {
       it('should handle translate-x-1/2', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('translate-x-1/2')
-        expect(gen.toCSS(false)).toContain('transform: translateX(50%);')
+        expect(gen.toCSS(false)).toContain('--tc-translate-x: 50%;')
       })
 
       it('should handle translate-y-1/3', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('translate-y-1/3')
         const css = gen.toCSS(false)
-        expect(css).toContain('transform: translateY(33.')
-        expect(css).toContain('%);')
+        expect(css).toContain('--tc-translate-y: 33.')
+        expect(css).toContain('%;')
       })
 
       it('should handle translate-y-full', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('translate-y-full')
-        expect(gen.toCSS(false)).toContain('transform: translateY(100%);')
+        expect(gen.toCSS(false)).toContain('--tc-translate-y: 100%;')
       })
 
       it('should handle negative translate with fraction', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('-translate-x-1/2')
-        expect(gen.toCSS(false)).toContain('transform: translateX(-50%);')
+        expect(gen.toCSS(false)).toContain('--tc-translate-x: -50%;')
       })
     })
   })

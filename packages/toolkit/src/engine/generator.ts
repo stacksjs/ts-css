@@ -4,7 +4,8 @@ import { minifyBlock } from '../optimize'
 import { parseClass, splitTopLevelColons } from './parser'
 import { defaultConfig } from './config'
 import { builtInRules, themeColorValue } from './rules'
-import { TRANSFORM_2D, TRANSFORM_3D } from './rules-transforms'
+import { collectComposedVariables, composedVariablesToCSS, TRANSFORM_2D, TRANSFORM_3D } from './composed'
+import { rotateRule, scaleRule } from './rules-transforms'
 import { fractionToPercent } from './format'
 import { BOX_SHADOW_LAYERS } from './shadow-layers'
 
@@ -142,6 +143,13 @@ const TRANSFORM_MAP: Record<string, Record<string, string>> = {
   'transform-cpu': { transform: TRANSFORM_2D },
   'transform-gpu': { transform: TRANSFORM_3D },
   'transform-none': { transform: 'none' },
+}
+
+const FAST_TRANSFORM_RULES: Record<string, UtilityRule | undefined> = {
+  'scale': scaleRule,
+  'scale-x': scaleRule,
+  'scale-y': scaleRule,
+  'rotate': rotateRule,
 }
 
 // Transition utilities - direct raw class to CSS. Each sets Tailwind's
@@ -2383,6 +2391,8 @@ function selectorClassToken(selector: string): string | undefined {
 }
 const AXIS_UTILITY_RE = /^(?:mx|my|px|py|inset-x|inset-y|border-x|border-y|scroll-mx|scroll-my|scroll-px|scroll-py|space-x|space-y|gap-x|gap-y)-/
 const AXIS_RADIUS_RE = /^rounded-[tlbr](?:-|$)/
+/** `scale` and `border-spacing` set both axes, so one axis has to follow. */
+const COMPOSED_AXIS_RE = /^-?(?:scale|border-spacing)-[xy]-/
 const SIDE_UTILITY_RE = /^(?:mt|mr|mb|ml|pt|pr|pb|pl|top|right|bottom|left|border-t|border-r|border-b|border-l|scroll-mt|scroll-mr|scroll-mb|scroll-ml|scroll-pt|scroll-pr|scroll-pb|scroll-pl)-/
 const SIDE_RADIUS_RE = /^rounded-(?:tl|tr|bl|br)(?:-|$)/
 /**
@@ -2429,7 +2439,7 @@ export function computeUtilityRank(selector: string): number {
   // fixed and padded, however its classes are sorted. Tailwind emits both first.
   if (cls === 'sr-only' || cls === 'not-sr-only')
     return -1
-  if (AXIS_UTILITY_RE.test(cls) || AXIS_RADIUS_RE.test(cls) || LEADING_UTILITY_RE.test(cls))
+  if (AXIS_UTILITY_RE.test(cls) || AXIS_RADIUS_RE.test(cls) || LEADING_UTILITY_RE.test(cls) || COMPOSED_AXIS_RE.test(cls))
     return 1
   if (SIDE_UTILITY_RE.test(cls) || SIDE_RADIUS_RE.test(cls))
     return 2
@@ -2466,6 +2476,8 @@ export class CSSGenerator {
   private containerBreakpoints: Map<string, string>
   private noMatchCache: Set<string> = new Set()
   private usedKeyframes: Set<string> = new Set()
+  /** Variables to register as not inheriting; see composed.ts. */
+  private composedVariables: Set<string> = new Set()
   private variantHandledCache: Map<string, boolean> = new Map()
   private utilityRankCache: Map<string, number> = new Map()
   private compiledGenerated: Set<string> = new Set()
@@ -3028,35 +3040,15 @@ export class CSSGenerator {
       }
     }
 
-    // Scale: scale-{0-150} -> transform: scale(value/100)
-    if (utility === 'scale' && value && !parsed.arbitrary) {
-      const scaleNum = Number(value) / 100
-      if (!Number.isNaN(scaleNum)) {
-        this.addRule(parsed, { transform: `scale(${scaleNum})` })
+    // Scale and rotate with a bare number: scale-{0-150}, rotate-{0-180}
+    // Arbitrary values go through the rule handlers like everything else.
+    const transformRule = value && !parsed.arbitrary ? FAST_TRANSFORM_RULES[utility] : undefined
+    if (transformRule) {
+      const properties = transformRule(parsed, this.config)
+      if (properties) {
+        this.addRule(parsed, properties as Record<string, string>)
         return
       }
-    }
-    if (utility === 'scale-x' && value && !parsed.arbitrary) {
-      const scaleNum = Number(value) / 100
-      if (!Number.isNaN(scaleNum)) {
-        this.addRule(parsed, { transform: `scaleX(${scaleNum})` })
-        return
-      }
-    }
-    if (utility === 'scale-y' && value && !parsed.arbitrary) {
-      const scaleNum = Number(value) / 100
-      if (!Number.isNaN(scaleNum)) {
-        this.addRule(parsed, { transform: `scaleY(${scaleNum})` })
-        return
-      }
-    }
-
-    // Rotate: rotate-{0-180} -> transform: rotate(Ndeg)
-    // Bare numbers only; explicit units, arbitrary values, and word
-    // rejection fall through to the rotate rule handler.
-    if (utility === 'rotate' && value && !parsed.arbitrary && /^-?\d+(?:\.\d+)?$/.test(value)) {
-      this.addRule(parsed, { transform: `rotate(${value}deg)` })
-      return
     }
 
     // Duration: duration-{75|100|150|200|300|500|700|1000}
@@ -3336,6 +3328,10 @@ export class CSSGenerator {
         selector = `:where(${selector})`
       this.selectorCache.set(cacheKey, selector)
     }
+
+    // `[--tc-rotate:45deg]` is the author's own variable, inheritance included.
+    if (!parsed.base.startsWith('['))
+      collectComposedVariables(properties, this.composedVariables)
 
     const mediaQuery = this.getMediaQuery(parsed)
 
@@ -3961,6 +3957,10 @@ export class CSSGenerator {
       parts.push(minify ? `@layer ${UTILITIES_LAYER}{${utilities}}` : `@layer ${UTILITIES_LAYER} {\n${utilities}\n}`)
     }
 
+    // Outside the layer: a registration holds for the whole document.
+    if (this.composedVariables.size > 0)
+      parts.push(composedVariablesToCSS(this.composedVariables, minify))
+
     const css = minify ? parts.join('') : parts.join('\n\n')
     this.cssCache = css
     this.cssCacheRevision = this.revision
@@ -4169,6 +4169,7 @@ export class CSSGenerator {
     this.mediaQueryCache.clear()
     this.noMatchCache.clear()
     this.usedKeyframes.clear()
+    this.composedVariables.clear()
     this.compiledGenerated.clear()
     // Keyed by selector, so it tracks the same set of classes selectorCache
     // does and would otherwise accumulate across a watch session's rebuilds.

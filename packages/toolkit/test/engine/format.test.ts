@@ -52,7 +52,7 @@ describe('generated fractions', () => {
     expect(css('h-2/3')).toContain('height: 66.666667%;')
     expect(css('basis-1/3')).toContain('flex-basis: 33.333333%;')
     expect(css('inset-1/3')).toContain('top: 33.333333%;')
-    expect(css('translate-x-1/3')).toContain('translateX(33.333333%)')
+    expect(css('translate-x-1/3')).toContain('--tc-translate-x: 33.333333%;')
   })
 
   it('keeps whole percentages clean', () => {
