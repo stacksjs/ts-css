@@ -1,3 +1,28 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.34...v0.3.35)
+
+## ✨ Features
+
+- **engine**: add resolveAspectRatio and native HUD style parity tests ([38b53f8](https://github.com/stacksjs/ts-css/commit/38b53f8)) _(by Chris)_
+
+## 🐛 Bug Fixes
+
+- **engine**: negate calc() and var() with valid CSS ([22c8218](https://github.com/stacksjs/ts-css/commit/22c8218)) _(by Chris Breuer)_
+- **typography**: read font-[Arial] as a font family ([905f4ea](https://github.com/stacksjs/ts-css/commit/905f4ea)) _(by Chris Breuer)_
+- **engine**: combine horizontal and vertical border spacing ([22d0a32](https://github.com/stacksjs/ts-css/commit/22d0a32)) _(by Chris Breuer)_
+- **typography**: combine numeric and ligature variants ([5a73bec](https://github.com/stacksjs/ts-css/commit/5a73bec)) _(by Chris Breuer)_
+- **engine**: keep the via color of a gradient ([af4631f](https://github.com/stacksjs/ts-css/commit/af4631f)) _(by Chris Breuer)_
+- **engine**: combine transforms instead of overwriting them ([c52b784](https://github.com/stacksjs/ts-css/commit/c52b784)) _(by Chris Breuer)_
+- **engine**: emit sr-only and not-sr-only before the utilities beside them (#54) ([f4c5830](https://github.com/stacksjs/ts-css/commit/f4c5830)) _(by Chris)_ ([#54](https://github.com/stacksjs/ts-css/issues/54))
+
+## 📝 Documentation
+
+- **engine**: describe combined transforms and arbitrary fonts ([9dc9d48](https://github.com/stacksjs/ts-css/commit/9dc9d48)) _(by Chris Breuer)_
+
+## Contributors
+
+- _Chris_
+- _Chris Breuer_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.33...v0.3.34)
 
 ## ✨ Features
