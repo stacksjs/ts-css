@@ -2314,6 +2314,7 @@ function processConfig(config: CssConfig): ProcessedConfig {
 /**
  * Selector → cascade rank.
  *
+ * -1 — defaults the utilities beside them override (icons, `sr-only`)
  * 0 — shorthand (`m-*`, `p-*`, `border`, `rounded`, `inset-*`)
  * 1 — axis     (`mx-*`, `my-*`, `px-*`, `py-*`, `inset-x-*`, corner radii),
  *              and `leading-*`, which narrows a font size's line-height
@@ -2421,6 +2422,12 @@ export function computeUtilityRank(selector: string): number {
   // preset in an earlier layer — and lets `text-*`, `bg-*`, and `align-*`
   // override the icon's other defaults too.
   if (ICON_UTILITY_RE.test(cls))
+    return -1
+  // `not-sr-only` undoes everything `sr-only` sets, `position` and `padding`
+  // among them. What the element is once it shows is said beside it, so
+  // `focus:not-sr-only focus:fixed focus:p-4` (a skip link) must come out
+  // fixed and padded, however its classes are sorted. Tailwind emits both first.
+  if (cls === 'sr-only' || cls === 'not-sr-only')
     return -1
   if (AXIS_UTILITY_RE.test(cls) || AXIS_RADIUS_RE.test(cls) || LEADING_UTILITY_RE.test(cls))
     return 1
