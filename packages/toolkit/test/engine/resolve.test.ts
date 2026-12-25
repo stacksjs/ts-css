@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
 import { CSSGenerator } from '../../src/engine/generator'
-import { colorToCSS, colorToHex, isInSrgbGamut, resolveColor, resolveLength, resolveLineHeight, resolveUtility } from '../../src/engine/resolve'
+import { colorToCSS, colorToHex, isInSrgbGamut, resolveAspectRatio, resolveColor, resolveLength, resolveLineHeight, resolveUtility } from '../../src/engine/resolve'
 
 const gen = () => new CSSGenerator(defaultConfig)
 
@@ -333,5 +333,105 @@ describe('colorToCSS and isInSrgbGamut', () => {
   it('should find 82 of the default palette outside sRGB', () => {
     const outside = palette().map(value => resolveColor(value)).filter(color => color !== undefined && !isInSrgbGamut(color))
     expect(outside.length).toBe(82)
+  })
+})
+
+describe('resolveAspectRatio', () => {
+  it('should resolve CSS ratios and positive numbers', () => {
+    expect(resolveAspectRatio('1 / 1')).toBe(1)
+    expect(resolveAspectRatio('16 / 9')).toBeCloseTo(16 / 9)
+    expect(resolveAspectRatio('4/3')).toBeCloseTo(4 / 3)
+    expect(resolveAspectRatio('1.5')).toBe(1.5)
+    expect(resolveAspectRatio(' .5 / 2 ')).toBe(0.25)
+  })
+
+  it('should reject non-numeric, zero, negative, and dynamic aspect ratios', () => {
+    for (const value of ['auto', '0', '0 / 1', '16 / 0', '-4 / 3', '4 / -3', 'var(--ratio)', 'calc(16 / 9)', '16 / 9 / 1', ''])
+      expect(resolveAspectRatio(value)).toBeUndefined()
+  })
+})
+
+/**
+ * Browser-vs-native HUD style parity (stacksjs/ts-css#38).
+ *
+ * Verifies layout, image semantics (`object-*`, `aspect-*`), typography,
+ * clipping (`overflow-*`, `truncate`, `line-clamp-*`), colours, and
+ * interaction states agree between the emitted CSS stylesheet and
+ * `resolveUtility`, remain deterministic across repeated runs, and reject
+ * unsupported or malformed inputs truthfully.
+ */
+describe('HUD browser-to-native style parity', () => {
+  const hudFixtureClasses = [
+    // Layout & positioning
+    'flex', 'inline-flex', 'flex-row', 'flex-col', 'flex-wrap', 'flex-1', 'shrink-0', 'grow',
+    'items-start', 'items-center', 'items-end', 'justify-between', 'justify-center', 'self-end',
+    'relative', 'absolute', 'inset-0', 'inset-x-0', 'top-2', 'right-2', 'bottom-2', 'left-2', 'z-10',
+    'w-full', 'h-full', 'size-10', 'min-w-0', 'max-w-xs', 'p-2', 'px-3', 'py-1.5', 'gap-2', 'gap-x-3',
+    // Image semantics
+    'object-cover', 'object-contain', 'object-fill', 'object-none', 'object-scale-down',
+    'aspect-square', 'aspect-video', 'aspect-[4/3]',
+    // Typography
+    'text-xs', 'text-sm', 'text-base', 'text-sm/5', 'text-sm/[1.4]',
+    'leading-tight', 'tracking-wide', 'font-medium', 'font-semibold', 'font-bold',
+    'italic', 'uppercase', 'underline', 'line-through', 'text-center', 'text-start', 'whitespace-nowrap',
+    // Clipping, borders & surfaces
+    'overflow-hidden', 'overflow-visible', 'overflow-scroll', 'overflow-clip',
+    'truncate', 'line-clamp-1', 'line-clamp-2', 'line-clamp-none',
+    'rounded-sm', 'rounded-md', 'rounded-full', 'border', 'border-2', 'border-t', 'border-amber-500/60',
+    'bg-amber-950/90', 'bg-stone-900', 'text-amber-100', 'bg-black/50', 'bg-transparent', 'opacity-40',
+    // Interaction states & appearance
+    'hover:bg-amber-800', 'active:opacity-70', 'focus:border-amber-400', 'disabled:opacity-40',
+    'dark:bg-stone-950', 'dark:text-amber-50', 'dark:disabled:opacity-30',
+    'aria-selected:bg-amber-700', 'aria-pressed:border-amber-300',
+  ]
+
+  it('should match every HUD utility declaration between browser CSS and resolveUtility', () => {
+    for (const className of hudFixtureClasses) {
+      const first = resolveUtility(className, gen())
+      const second = resolveUtility(className, gen())
+      expect(first.length).toBeGreaterThan(0)
+      expect(second).toEqual(first)
+
+      const browserGen = gen()
+      browserGen.generate(className)
+      const css = browserGen.toCSS(false)
+      for (const rule of first) {
+        for (const [property, value] of Object.entries(rule.properties))
+          expect(css).toContain(`${property}: ${value}`)
+      }
+    }
+  })
+
+  it('should resolve HUD image aspect ratios and typography metrics consistently', () => {
+    const g = gen()
+    const [square] = resolveUtility('aspect-square', g)
+    const [video] = resolveUtility('aspect-video', g)
+    const [fourThree] = resolveUtility('aspect-[4/3]', g)
+    expect(resolveAspectRatio(square!.properties['aspect-ratio']!)).toBe(1)
+    expect(resolveAspectRatio(video!.properties['aspect-ratio']!)).toBeCloseTo(16 / 9)
+    expect(resolveAspectRatio(fourThree!.properties['aspect-ratio']!)).toBeCloseTo(4 / 3)
+
+    const [fitCover] = resolveUtility('object-cover', g)
+    const [fitNone] = resolveUtility('object-none', g)
+    const [fitScaleDown] = resolveUtility('object-scale-down', g)
+    expect(fitCover!.properties['object-fit']).toBe('cover')
+    expect(fitNone!.properties['object-fit']).toBe('none')
+    expect(fitScaleDown!.properties['object-fit']).toBe('scale-down')
+
+    const [clip] = resolveUtility('overflow-clip', g)
+    const [clamp] = resolveUtility('line-clamp-2', g)
+    expect(clip!.properties.overflow).toBe('clip')
+    expect(clamp!.properties['-webkit-line-clamp']).toBe('2')
+    expect(clamp!.properties.overflow).toBe('hidden')
+
+    const [disabled] = resolveUtility('dark:disabled:opacity-30', g)
+    expect(disabled!.variants).toEqual(['dark', 'disabled'])
+    expect(disabled!.properties.opacity).toBe('0.3')
+  })
+
+  it('should reject invalid, empty, and unknown utilities and variants truthfully', () => {
+    const g = gen()
+    for (const invalid of ['', '   ', ':', 'hover:', 'dark:', 'unknown-variant:p-4', 'active:not-a-utility', 'dark:rounded-missing'])
+      expect(resolveUtility(invalid, g)).toEqual([])
   })
 })

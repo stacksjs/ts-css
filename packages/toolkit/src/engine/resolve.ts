@@ -137,6 +137,26 @@ export function resolveLineHeight(value: string, fontSize: number, rootFontSize 
   return resolveLength(trimmed, { fontSize, rootFontSize })
 }
 
+const ASPECT_RATIO = /^(\d+\.?\d*|\.\d+)(?:\s*\/\s*(\d+\.?\d*|\.\d+))?$/
+
+/**
+ * A CSS `aspect-ratio` as a positive width/height ratio, or undefined when it
+ * is not a finite positive ratio (`auto`, zero, negative, `var()`, `calc()`).
+ *
+ * Covers `aspect-square` (`1 / 1`), `aspect-video` (`16 / 9`), and arbitrary
+ * ratios (`4/3`, `1.5`) so native image and viewport frames match the web.
+ */
+export function resolveAspectRatio(value: string): number | undefined {
+  const match = ASPECT_RATIO.exec(value.trim())
+  if (match === null)
+    return undefined
+  const width = Number.parseFloat(match[1]!)
+  const height = match[2] === undefined ? 1 : Number.parseFloat(match[2])
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+    return undefined
+  return width / height
+}
+
 export interface ResolvedColor {
   space: 'srgb' | 'display-p3'
   /** Channels from 0 to 1, already gamma-encoded for the space. */
