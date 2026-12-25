@@ -1688,9 +1688,10 @@ function parseClassImpl(className: string): Omit<ParsedClass, 'base'> {
     'mix-blend',
     'bg-blend',
     'line-clamp',
-    'border-spacing',
+    // The axes first: `border-spacing` would read `x-2` as its value.
     'border-spacing-x',
     'border-spacing-y',
+    'border-spacing',
     'rounded-s',
     'rounded-e',
     'rounded-ss',

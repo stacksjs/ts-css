@@ -100,6 +100,17 @@ describe('utilities that share a property', () => {
     })
   })
 
+  describe('border spacing', () => {
+    it('combines the two axes', () => {
+      expect(computed('border-spacing-x-2 border-spacing-y-4', 'border-spacing')).toBe('0.5rem 1rem')
+    })
+
+    it('lets one axis override both', () => {
+      for (const classes of ['border-spacing-1 border-spacing-x-2', 'border-spacing-x-2 border-spacing-1'])
+        expect(computed(classes, 'border-spacing')).toBe('0.5rem 0.25rem')
+    })
+  })
+
   describe('variables stay on their element', () => {
     it('registers the variables in use, once each', () => {
       const css = sheet('rotate-45 rotate-90 hover:rotate-12')

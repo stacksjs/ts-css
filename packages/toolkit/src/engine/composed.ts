@@ -32,13 +32,15 @@ export const FONT_VARIANT_NUMERIC: string = 'var(--tc-numeric-ordinal, ) var(--t
 
 export const FONT_VARIANT_LIGATURES: string = 'var(--tc-ligatures-common, ) var(--tc-ligatures-discretionary, ) var(--tc-ligatures-historical, ) var(--tc-ligatures-contextual, )'
 
+export const BORDER_SPACING: string = 'var(--tc-border-spacing-x, 0) var(--tc-border-spacing-y, 0)'
+
 /**
  * Every variable the values above read. `--tc-gradient-stops` is not one of
  * them: it holds the finished stops, and `before:bg-gradient-to-r` takes them
  * from the element it belongs to.
  */
 const COMPOSED_VARIABLES: ReadonlySet<string> = new Set(
-  [TRANSFORM_2D, GRADIENT_STOPS, FONT_VARIANT_NUMERIC, FONT_VARIANT_LIGATURES]
+  [TRANSFORM_2D, GRADIENT_STOPS, FONT_VARIANT_NUMERIC, FONT_VARIANT_LIGATURES, BORDER_SPACING]
     .flatMap(value => value.match(/--tc-[a-z-]+/g) ?? []),
 )
 

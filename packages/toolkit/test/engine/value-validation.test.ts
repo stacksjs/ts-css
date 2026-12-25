@@ -259,7 +259,7 @@ describe('visual utilities value validation', () => {
     expect(css('self-center')).toContain('align-self: center;')
     expect(css('ring-2')).toContain('calc(2px + var(--tc-ring-offset-width, 0px))')
     expect(css('ring-[6px]')).toContain('calc(6px + var(--tc-ring-offset-width, 0px))')
-    expect(css('border-spacing-2')).toContain('border-spacing: 0.5rem 0.5rem;')
+    expect(css('border-spacing-2')).toContain('--tc-border-spacing-x: 0.5rem;\n  --tc-border-spacing-y: 0.5rem;')
   })
 })
 

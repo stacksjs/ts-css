@@ -1,4 +1,5 @@
 import type { UtilityRule } from './rules'
+import { BORDER_SPACING } from './composed'
 import { resolveColorValue } from './rules'
 
 const BORDER_COLLAPSE_VALUES: Record<string, string> = {
@@ -295,7 +296,7 @@ export const borderCollapseRule: UtilityRule = (parsed) => {
 }
 
 export const borderSpacingRule: UtilityRule = (parsed, config) => {
-  if (!parsed.utility.startsWith('border-spacing') || !parsed.value)
+  if (!/^border-spacing(?:-[xy])?$/.test(parsed.utility) || !parsed.value)
     return undefined
   // Theme spacing, off-scale numbers (0.25rem steps), or arbitrary values;
   // unknown words previously emitted border-spacing: foo foo.
@@ -306,12 +307,13 @@ export const borderSpacingRule: UtilityRule = (parsed, config) => {
     value = `${Number.parseFloat(parsed.value) * 0.25}rem`
   if (value === undefined)
     return undefined
-  if (parsed.utility === 'border-spacing')
-    return { 'border-spacing': `${value} ${value}` }
-  if (parsed.utility === 'border-spacing-x')
-    return { 'border-spacing': `${value} 0` }
-  if (parsed.utility === 'border-spacing-y')
-    return { 'border-spacing': `0 ${value}` }
+  const properties: Record<string, string> = {}
+  if (parsed.utility !== 'border-spacing-y')
+    properties['--tc-border-spacing-x'] = value
+  if (parsed.utility !== 'border-spacing-x')
+    properties['--tc-border-spacing-y'] = value
+  properties['border-spacing'] = BORDER_SPACING
+  return properties
 }
 
 export const tableLayoutRule: UtilityRule = (parsed) => {
