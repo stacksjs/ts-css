@@ -1330,6 +1330,23 @@ describe('icon utility ranking', () => {
   })
 })
 
+describe('sr-only precedence', () => {
+  it('lets the utilities beside not-sr-only win, in either order', () => {
+    const classes = ['focus:fixed', 'focus:px-4', 'focus:p-2', 'sr-only', 'focus:not-sr-only']
+    for (const order of [classes, [...classes].reverse()]) {
+      const generator = new CSSGenerator(defaultConfig)
+      for (const name of order)
+        generator.generate(name)
+      const css = generator.toCSS(false)
+      const at = (name: string): number => css.indexOf(`.focus\\:${name}:focus`)
+      expect(at('not-sr-only')).toBeGreaterThan(-1)
+      expect(at('fixed')).toBeGreaterThan(at('not-sr-only'))
+      expect(at('p-2')).toBeGreaterThan(at('not-sr-only'))
+      expect(at('px-4')).toBeGreaterThan(at('p-2'))
+    }
+  })
+})
+
 describe('cssVariables scope', () => {
   it('does not dump the stock palette into :root', () => {
     const gen = new CSSGenerator({ ...defaultConfig, cssVariables: true })
