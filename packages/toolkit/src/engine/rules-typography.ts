@@ -1,4 +1,5 @@
 import type { UtilityRule } from './rules'
+import { FONT_VARIANT_LIGATURES, FONT_VARIANT_NUMERIC } from './composed'
 import { resolveColorValue, themeColorValue } from './rules'
 
 const FONT_STYLE_STYLES: Record<string, string> = {
@@ -6,16 +7,16 @@ const FONT_STYLE_STYLES: Record<string, string> = {
   'not-italic': 'normal',
 }
 
-const FONT_VARIANT_NUMERIC_VARIANTS: Record<string, string> = {
-  'normal-nums': 'normal',
-  'ordinal': 'ordinal',
-  'slashed-zero': 'slashed-zero',
-  'lining-nums': 'lining-nums',
-  'oldstyle-nums': 'oldstyle-nums',
-  'proportional-nums': 'proportional-nums',
-  'tabular-nums': 'tabular-nums',
-  'diagonal-fractions': 'diagonal-fractions',
-  'stacked-fractions': 'stacked-fractions',
+// The variable each kind of figure goes into; two of a kind replace each other.
+const FONT_VARIANT_NUMERIC_VARIABLES: Record<string, string> = {
+  'ordinal': '--tc-numeric-ordinal',
+  'slashed-zero': '--tc-numeric-zero',
+  'lining-nums': '--tc-numeric-figure',
+  'oldstyle-nums': '--tc-numeric-figure',
+  'proportional-nums': '--tc-numeric-spacing',
+  'tabular-nums': '--tc-numeric-spacing',
+  'diagonal-fractions': '--tc-numeric-fraction',
+  'stacked-fractions': '--tc-numeric-fraction',
 }
 
 const LIST_STYLE_POSITION_POSITIONS: Record<string, string> = {
@@ -111,14 +112,17 @@ const FONT_VARIANT_CAPS_VALUES: Record<string, string> = {
 const FONT_VARIANT_LIGATURES_VALUES: Record<string, string> = {
   'ligatures-normal': 'normal',
   'ligatures-none': 'none',
-  'common-ligatures': 'common-ligatures',
-  'no-common-ligatures': 'no-common-ligatures',
-  'discretionary-ligatures': 'discretionary-ligatures',
-  'no-discretionary-ligatures': 'no-discretionary-ligatures',
-  'historical-ligatures': 'historical-ligatures',
-  'no-historical-ligatures': 'no-historical-ligatures',
-  'contextual': 'contextual',
-  'no-contextual': 'no-contextual',
+}
+
+const FONT_VARIANT_LIGATURES_VARIABLES: Record<string, string> = {
+  'common-ligatures': '--tc-ligatures-common',
+  'no-common-ligatures': '--tc-ligatures-common',
+  'discretionary-ligatures': '--tc-ligatures-discretionary',
+  'no-discretionary-ligatures': '--tc-ligatures-discretionary',
+  'historical-ligatures': '--tc-ligatures-historical',
+  'no-historical-ligatures': '--tc-ligatures-historical',
+  'contextual': '--tc-ligatures-contextual',
+  'no-contextual': '--tc-ligatures-contextual',
 }
 
 
@@ -165,7 +169,10 @@ export const fontStretchRule: UtilityRule = (parsed) => {
 }
 
 export const fontVariantNumericRule: UtilityRule = (parsed) => {
-  return FONT_VARIANT_NUMERIC_VARIANTS[parsed.base] ? { 'font-variant-numeric': FONT_VARIANT_NUMERIC_VARIANTS[parsed.base] } : undefined
+  if (parsed.base === 'normal-nums')
+    return { 'font-variant-numeric': 'normal' }
+  const variable = FONT_VARIANT_NUMERIC_VARIABLES[parsed.base]
+  return variable ? { [variable]: parsed.base, 'font-variant-numeric': FONT_VARIANT_NUMERIC } : undefined
 }
 
 export const letterSpacingRule: UtilityRule = (parsed) => {
@@ -549,7 +556,11 @@ export const fontVariantCapsRule: UtilityRule = (parsed) => {
 
 // Font variant ligatures
 export const fontVariantLigaturesRule: UtilityRule = (parsed) => {
-  return FONT_VARIANT_LIGATURES_VALUES[parsed.base] ? { 'font-variant-ligatures': FONT_VARIANT_LIGATURES_VALUES[parsed.base] } : undefined
+  const value = FONT_VARIANT_LIGATURES_VALUES[parsed.base]
+  if (value)
+    return { 'font-variant-ligatures': value }
+  const variable = FONT_VARIANT_LIGATURES_VARIABLES[parsed.base]
+  return variable ? { [variable]: parsed.base, 'font-variant-ligatures': FONT_VARIANT_LIGATURES } : undefined
 }
 
 export const typographyRules: UtilityRule[] = [

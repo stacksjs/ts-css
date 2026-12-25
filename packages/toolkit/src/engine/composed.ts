@@ -28,13 +28,17 @@ export const TRANSFORM_3D: string = `translate3d(var(--tc-translate-x, 0), var(-
 /** `via-*` brings its own comma, so a gradient without one has just two stops. */
 export const GRADIENT_STOPS: string = 'var(--tc-gradient-from, transparent), var(--tc-gradient-via, ) var(--tc-gradient-to, transparent)'
 
+export const FONT_VARIANT_NUMERIC: string = 'var(--tc-numeric-ordinal, ) var(--tc-numeric-zero, ) var(--tc-numeric-figure, ) var(--tc-numeric-spacing, ) var(--tc-numeric-fraction, )'
+
+export const FONT_VARIANT_LIGATURES: string = 'var(--tc-ligatures-common, ) var(--tc-ligatures-discretionary, ) var(--tc-ligatures-historical, ) var(--tc-ligatures-contextual, )'
+
 /**
  * Every variable the values above read. `--tc-gradient-stops` is not one of
  * them: it holds the finished stops, and `before:bg-gradient-to-r` takes them
  * from the element it belongs to.
  */
 const COMPOSED_VARIABLES: ReadonlySet<string> = new Set(
-  [TRANSFORM_2D, GRADIENT_STOPS]
+  [TRANSFORM_2D, GRADIENT_STOPS, FONT_VARIANT_NUMERIC, FONT_VARIANT_LIGATURES]
     .flatMap(value => value.match(/--tc-[a-z-]+/g) ?? []),
 )
 

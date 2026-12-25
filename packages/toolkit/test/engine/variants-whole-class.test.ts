@@ -28,7 +28,7 @@ describe('whole-class utilities under variants', () => {
     ['field-sizing-content', 'field-sizing: content'],
     ['writing-vertical-rl', 'writing-mode: vertical-rl'],
     ['overflow-wrap-anywhere', 'overflow-wrap: anywhere'],
-    ['tabular-nums', 'font-variant-numeric: tabular-nums'],
+    ['tabular-nums', '--tc-numeric-spacing: tabular-nums'],
     ['column-span-all', 'column-span: all'],
     ['direction-rtl', 'direction: rtl'],
     ['animate-paused', 'animation-play-state: paused'],

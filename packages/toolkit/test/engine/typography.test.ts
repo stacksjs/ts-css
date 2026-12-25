@@ -499,49 +499,49 @@ describe('Typography Utilities', () => {
       it('should handle ordinal', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('ordinal')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: ordinal;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-ordinal: ordinal;')
       })
 
       it('should handle slashed-zero', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('slashed-zero')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: slashed-zero;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-zero: slashed-zero;')
       })
 
       it('should handle lining-nums', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('lining-nums')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: lining-nums;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-figure: lining-nums;')
       })
 
       it('should handle oldstyle-nums', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('oldstyle-nums')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: oldstyle-nums;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-figure: oldstyle-nums;')
       })
 
       it('should handle proportional-nums', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('proportional-nums')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: proportional-nums;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-spacing: proportional-nums;')
       })
 
       it('should handle tabular-nums', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('tabular-nums')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: tabular-nums;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-spacing: tabular-nums;')
       })
 
       it('should handle diagonal-fractions', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('diagonal-fractions')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: diagonal-fractions;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-fraction: diagonal-fractions;')
       })
 
       it('should handle stacked-fractions', () => {
         const gen = new CSSGenerator(defaultConfig)
         gen.generate('stacked-fractions')
-        expect(gen.toCSS(false)).toContain('font-variant-numeric: stacked-fractions;')
+        expect(gen.toCSS(false)).toContain('--tc-numeric-fraction: stacked-fractions;')
       })
     })
 

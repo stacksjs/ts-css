@@ -81,6 +81,25 @@ describe('utilities that share a property', () => {
     })
   })
 
+  describe('font variants', () => {
+    it('combines kinds of figures', () => {
+      expect(computed('tabular-nums slashed-zero ordinal', 'font-variant-numeric')).toBe('ordinal slashed-zero tabular-nums')
+    })
+
+    it('replaces a figure with one of the same kind', () => {
+      expect(computed('lining-nums tabular-nums oldstyle-nums', 'font-variant-numeric')).toBe('oldstyle-nums tabular-nums')
+    })
+
+    it('combines ligatures', () => {
+      expect(computed('no-contextual common-ligatures', 'font-variant-ligatures')).toBe('common-ligatures no-contextual')
+    })
+
+    it('still turns them all off', () => {
+      expect(computed('normal-nums', 'font-variant-numeric')).toBe('normal')
+      expect(computed('ligatures-none', 'font-variant-ligatures')).toBe('none')
+    })
+  })
+
   describe('variables stay on their element', () => {
     it('registers the variables in use, once each', () => {
       const css = sheet('rotate-45 rotate-90 hover:rotate-12')
