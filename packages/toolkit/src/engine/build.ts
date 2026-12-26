@@ -1,4 +1,6 @@
 import type { CssConfig } from './types'
+import { dirname, join, normalize, resolve } from 'node:path'
+import { minify } from '../optimize'
 import { CSSGenerator } from './generator'
 import { resolveSafelist } from './safelist'
 import { Scanner } from './scanner'
@@ -9,6 +11,7 @@ import { CompileClassTransformer } from './transformer-compile-class'
 
 export interface BuildResult {
   css: string
+  /** The classes that generated something, in the order they were found. */
   classes: Set<string>
   duration: number
   compiledClasses?: Map<string, { className: string, utilities: string[] }>
@@ -24,6 +27,10 @@ export interface BuildResult {
 */
 export async function build(config: CssConfig): Promise<BuildResult> {
   const startTime = performance.now()
+
+  // Every build would add to what the one before it wrote.
+  if (config.input && resolve(config.input) === resolve(config.output))
+    throw new Error(`The output would replace the input stylesheet: ${config.input}`)
 
   // Initialize compile class transformer if enabled
   const transformer = config.compileClass?.enabled
@@ -49,8 +56,10 @@ export async function build(config: CssConfig): Promise<BuildResult> {
   // Generate CSS
   const generator = new CSSGenerator(config)
 
+  // Much of what looks like a class in code is not one.
   for (const className of classes) {
-    generator.generate(className)
+    if (!generator.generate(className))
+      classes.delete(className)
   }
 
   // Compiled class groups (:tc: markers) emit under their own hashed
@@ -69,7 +78,7 @@ export async function build(config: CssConfig): Promise<BuildResult> {
   // browser as an unknown at-rule and is dropped there without a word. Say so
   // rather than leaving the author to find it in devtools.
   if (config.includePreflight !== false) {
-    for (const preflight of config.preflights) {
+    for (const preflight of generator.resolvedConfig.preflights) {
       if (containsApply(preflight.getCSS())) {
         console.warn('⚠️  @apply in a preflight is not expanded and will not reach the browser. Put the CSS in the `input` stylesheet instead.')
         break
@@ -85,12 +94,18 @@ export async function build(config: CssConfig): Promise<BuildResult> {
   // written it there.
   if (config.input) {
     const source = await Bun.file(config.input).text()
-    const processed = processStylesheet(source, generator, config.theme)
+    const processed = processStylesheet(source.replace(/^\uFEFF/, ''), generator)
     for (const utility of processed.unknownUtilities)
       console.warn(`⚠️  @apply ${utility}: not a utility this config generates (${config.input})`)
     for (const path of processed.unknownThemePaths)
       console.warn(`⚠️  theme(${path}): no such value in the theme (${config.input})`)
-    css += `\n${processed.css}`
+    for (const apply of processed.misplacedApplies)
+      console.warn(`⚠️  ${apply} only works inside a rule (${config.input})`)
+    // `@charset` and `@import` only work in front of every rule.
+    const [head, body] = config.minify
+      ? [processed.head, processed.css].map(part => minify(part).css)
+      : [processed.head, processed.css]
+    css = `${head}${css}${css && body ? '\n' : ''}${body}`
   }
 
   // Styles declared through the `css.create()` API live in modules, not in
@@ -124,20 +139,27 @@ export async function build(config: CssConfig): Promise<BuildResult> {
 }
 
 /**
- * Write CSS to output file
+ * Write CSS to output file. One that would not change is left alone, so that
+ * whatever watches it stays quiet.
 */
 export async function writeCSS(css: string, outputPath: string): Promise<void> {
+  const file = Bun.file(outputPath)
+  if (await file.exists() && await file.text() === css)
+    return
   await Bun.write(outputPath, css)
+}
+
+/** Where a content file goes once its classes are compiled. */
+export function transformedPath(config: CssConfig, path: string): string {
+  const directory = config.compileClass?.outDir ?? dirname(config.output)
+  return join(directory, normalize(path).replace(/^(?:\.\.?[/\\]|[/\\]|[a-z]:[/\\])+/i, ''))
 }
 
 /**
  * Write transformed files to disk
 */
 export async function writeTransformedFiles(transformedFiles: Map<string, string>): Promise<void> {
-  const writes = Array.from(transformedFiles.entries()).map(([path, content]) =>
-    Bun.write(path, content),
-  )
-  await Promise.all(writes)
+  await Promise.all(Array.from(transformedFiles, ([path, content]) => writeCSS(content, path)))
 }
 
 /**
@@ -147,10 +169,9 @@ export async function buildAndWrite(config: CssConfig): Promise<BuildResult> {
   const result = await build(config)
   await writeCSS(result.css, config.output)
 
-  // Write transformed files if compile class is enabled
-  if (result.transformedFiles && result.transformedFiles.size > 0) {
-    await writeTransformedFiles(result.transformedFiles)
-  }
+  // Compiled classes only exist in the copies: the originals keep their marks.
+  if (result.transformedFiles)
+    await writeTransformedFiles(new Map(Array.from(result.transformedFiles, ([path, content]) => [transformedPath(config, path), content])))
 
   return result
 }

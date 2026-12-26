@@ -92,19 +92,21 @@ export class CSSGenerator {
       this.generate(className)
   }
 
-  /** Generate CSS for a utility class or a shortcut. */
-  generate(className: string): void {
+  /** Generate CSS for a utility class or a shortcut. Returns whether that added anything. */
+  generate(className: string): boolean {
     if (this.classCache.has(className))
-      return
+      return false
     this.classCache.add(className)
     if (this.isBlocked(className))
-      return
+      return false
+    const before = this.revision
 
     const parsed = parseClass(className)
     if (this.hasShortcuts && this.config.shortcuts[parsed.base] !== undefined)
       this.expandShortcut(`.${escapeClass(className)}`, parsed, [])
     else
       this.generateUtility(parsed)
+    return this.revision !== before
   }
 
   /**

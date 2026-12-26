@@ -21,6 +21,12 @@ export interface CompileClassConfig {
    * @default 'shortcuts'
   */
   layer?: string
+  /**
+   * Where files with their marked classes compiled are written, keeping their
+   * path. Never over the originals by default: the next build needs the marks.
+   * @default the directory of `output`
+  */
+  outDir?: string
 }
 
 export interface AttributifyConfig {
