@@ -1,3 +1,5 @@
+import { splitTopLevel } from './arbitrary'
+
 /**
  * The shared `box-shadow` layer stack.
  *
@@ -32,3 +34,13 @@ const LAYERS = [
 export const BOX_SHADOW_LAYERS: string = LAYERS
   .map(layer => `var(--tc-${layer}, ${SHADOW_NONE})`)
   .join(', ')
+
+/** Whether `text` has several parts, as a shadow does and `rgb(1 2 3)` does not. */
+export function hasParts(text: string): boolean {
+  return splitTopLevel(text.trim(), ' ').length > 1
+}
+
+/** `shadow` with each of its colors passed through `recolor`. */
+export function recolorShadow(shadow: string, recolor: (color: string) => string): string {
+  return shadow.replace(/\b(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color|color-mix)\((?:[^()]|\([^()]*\))*\)|#[\da-f]{3,8}\b/gi, recolor)
+}

@@ -1,7 +1,11 @@
 import type { CssConfig } from './types'
 import type { UtilityRule } from './rules'
-import { resolveColorValue } from './rules'
-import { BOX_SHADOW_LAYERS, SHADOW_NONE } from './shadow-layers'
+import { splitTopLevel } from './arbitrary'
+import { applyOpacity, resolveColorValue, splitColor, utilityColor } from './color'
+import { isNumber } from './format'
+import { setAll } from './lengths'
+import { BOX_SHADOW_LAYERS, hasParts, SHADOW_NONE } from './shadow-layers'
+import { table } from './table'
 
 /**
  * `inset-shadow-*` and `inset-ring-*`: the two inner layers of the
@@ -17,20 +21,14 @@ import { BOX_SHADOW_LAYERS, SHADOW_NONE } from './shadow-layers'
  * Geometry only — the colour is appended separately so that a later
  * `inset-shadow-<color>` can override it through the variable.
  */
-const INSET_SHADOW_GEOMETRY: Record<string, string> = {
+const INSET_SHADOW_GEOMETRY: Record<string, string> = table({
   '2xs': 'inset 0 1px',
   'xs': 'inset 0 1px 1px',
   'sm': 'inset 0 2px 4px',
-}
+})
 
 /** The tint the named scale uses when no colour utility overrides it. */
 const INSET_SHADOW_TINT = 'rgb(0 0 0 / 0.05)'
-
-const COLOR_FUNCTION = /^(?:var|rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color|color-mix)\(/
-
-function looksLikeColor(token: string): boolean {
-  return token.charCodeAt(0) === 35 || COLOR_FUNCTION.test(token)
-}
 
 /** A length-ish token: `0`, `2px`, `-1rem`, `calc(…)`, `var(…)`. */
 function looksLikeLength(token: string): boolean {
@@ -44,7 +42,7 @@ function looksLikeLength(token: string): boolean {
  * no colour of its own gets `currentcolor` as the fallback.
  */
 function arbitraryInsetShadow(value: string, variable: string): string {
-  const tokens = value.trim().split(/\s+/)
+  const tokens = splitTopLevel(value.trim(), ' ')
   const last = tokens[tokens.length - 1]
   if (tokens.length > 1 && !looksLikeLength(last))
     return `inset ${tokens.slice(0, -1).join(' ')} var(${variable}, ${last})`
@@ -62,30 +60,32 @@ export const insetShadowRule: UtilityRule = (parsed, config: CssConfig) => {
   // Arbitrary form parses as its own utility: inset-shadow-[2px_2px_4px]
   if (parsed.utility === 'inset-shadow' && parsed.arbitrary && parsed.value) {
     // A lone colour in brackets is a colour, not a shadow definition.
-    if (!/\s/.test(parsed.value) && looksLikeColor(parsed.value))
-      return { '--tc-inset-shadow-color': parsed.value }
-    return insetShadowLayer(arbitraryInsetShadow(parsed.value, '--tc-inset-shadow-color'))
+    if (!hasParts(parsed.value)) {
+      const color = utilityColor(parsed, config)
+      if (color !== undefined)
+        return { '--tc-inset-shadow-color': color }
+    }
+    return parsed.modified ? undefined : insetShadowLayer(arbitraryInsetShadow(parsed.value, '--tc-inset-shadow-color'))
   }
 
-  if (parsed.utility !== 'inset' || !parsed.value || parsed.arbitrary)
-    return undefined
-  if (!parsed.value.startsWith('shadow-'))
+  if (parsed.utility !== 'inset' || !parsed.value?.startsWith('shadow-') || parsed.arbitrary)
     return undefined
 
-  const token = parsed.value.slice(7)
-
-  const geometry = INSET_SHADOW_GEOMETRY[token]
-  if (geometry !== undefined)
-    return insetShadowLayer(`${geometry} var(--tc-inset-shadow-color, ${INSET_SHADOW_TINT})`)
-
+  const token = parsed.value.slice('shadow-'.length)
   if (token === 'none')
     return insetShadowLayer(`inset ${SHADOW_NONE}`)
+
+  const parts = splitColor(token)
+  const geometry = parts && INSET_SHADOW_GEOMETRY[parts.name]
+  if (geometry) {
+    const tint = parts.opacity === undefined ? INSET_SHADOW_TINT : applyOpacity('#000', parts.opacity)
+    return insetShadowLayer(`${geometry} var(--tc-inset-shadow-color, ${tint})`)
+  }
 
   // Anything else has to be a colour, or it is not a utility at all. The
   // scale is only 2xs/xs/sm — `inset-shadow-md` is not a Tailwind class and
   // must generate nothing rather than fall through to a bogus shadow.
-  const color = resolveColorValue(token, config, parsed.modifierArbitrary)
-  return color === undefined ? undefined : { '--tc-inset-shadow-color': color }
+  return setAll(['--tc-inset-shadow-color'], resolveColorValue(token, config))
 }
 
 /**
@@ -105,58 +105,27 @@ function insetRingLayer(width: string): Record<string, string> {
 export const insetRingRule: UtilityRule = (parsed, config: CssConfig) => {
   // Arbitrary form parses as its own utility: inset-ring-[3px]
   if (parsed.utility === 'inset-ring' && parsed.arbitrary && parsed.value) {
-    if (looksLikeColor(parsed.value))
-      return { '--tc-inset-ring-color': parsed.value }
-    return insetRingLayer(parsed.value)
+    const color = utilityColor(parsed, config)
+    if (color !== undefined)
+      return { '--tc-inset-ring-color': color }
+    return parsed.modified ? undefined : insetRingLayer(parsed.value)
   }
 
   if (parsed.utility !== 'inset' || !parsed.value || parsed.arbitrary)
     return undefined
-  if (parsed.value !== 'ring' && !parsed.value.startsWith('ring-'))
-    return undefined
-
   // Bare `inset-ring` is the 1px default.
   if (parsed.value === 'ring')
     return insetRingLayer('1px')
-
-  const token = parsed.value.slice(5)
+  if (!parsed.value.startsWith('ring-'))
+    return undefined
 
   // Any bare number is a pixel width, not just the 0/1/2/4/8 scale —
   // `inset-ring-3` is a valid Tailwind class.
-  if (/^\d+(?:\.\d+)?$/.test(token))
-    return insetRingLayer(`${token}px`)
-
-  const color = resolveColorValue(token, config, parsed.modifierArbitrary)
-  return color === undefined ? undefined : { '--tc-inset-ring-color': color }
-}
-
-/**
- * `drop-shadow-<color>`. The scale itself lives in the generator's static
- * filter map, which is keyed by raw class name, so a colour never matches
- * there and falls through to here.
- *
- * Only the colour variable is set: the composed `filter` and the
- * `--tc-drop-shadow` value belong to the scale utility, and re-declaring
- * either would wipe out the offsets.
- */
-export const dropShadowColorRule: UtilityRule = (parsed, config: CssConfig) => {
-  if (parsed.utility !== 'drop-shadow' || !parsed.value)
-    return undefined
-
-  // An arbitrary value with offsets is a whole shadow, not a colour — the
-  // filter map's arbitrary handling owns that.
-  if (parsed.arbitrary) {
-    if (/\s/.test(parsed.value))
-      return undefined
-    return looksLikeColor(parsed.value) ? { '--tc-drop-shadow-color': parsed.value } : undefined
-  }
-
-  const color = resolveColorValue(parsed.value, config, parsed.modifierArbitrary)
-  return color === undefined ? undefined : { '--tc-drop-shadow-color': color }
+  const token = parsed.value.slice('ring-'.length)
+  return isNumber(token) ? insetRingLayer(`${token}px`) : setAll(['--tc-inset-ring-color'], resolveColorValue(token, config))
 }
 
 export const shadowRules: UtilityRule[] = [
   insetShadowRule,
   insetRingRule,
-  dropShadowColorRule,
 ]

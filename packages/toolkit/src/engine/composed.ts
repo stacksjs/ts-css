@@ -26,7 +26,10 @@ export const TRANSFORM_2D: string = `translate(var(--tc-translate-x, 0), var(--t
 export const TRANSFORM_3D: string = `translate3d(var(--tc-translate-x, 0), var(--tc-translate-y, 0), 0) ${TRANSFORM_FUNCTIONS}`
 
 /** `via-*` brings its own comma, so a gradient without one has just two stops. */
-export const GRADIENT_STOPS: string = 'var(--tc-gradient-from, transparent), var(--tc-gradient-via, ) var(--tc-gradient-to, transparent)'
+export const GRADIENT_STOPS: string = 'var(--tc-gradient-from, transparent) var(--tc-gradient-from-position, ), var(--tc-gradient-via, ) var(--tc-gradient-to, transparent) var(--tc-gradient-to-position, )'
+
+/** Where the middle stop is; read inside the variable that holds the stop. */
+export const GRADIENT_VIA_POSITION = 'var(--tc-gradient-via-position, )'
 
 export const FONT_VARIANT_NUMERIC: string = 'var(--tc-numeric-ordinal, ) var(--tc-numeric-zero, ) var(--tc-numeric-figure, ) var(--tc-numeric-spacing, ) var(--tc-numeric-fraction, )'
 
@@ -40,7 +43,7 @@ export const BORDER_SPACING: string = 'var(--tc-border-spacing-x, 0) var(--tc-bo
  * from the element it belongs to.
  */
 const COMPOSED_VARIABLES: ReadonlySet<string> = new Set(
-  [TRANSFORM_2D, GRADIENT_STOPS, FONT_VARIANT_NUMERIC, FONT_VARIANT_LIGATURES, BORDER_SPACING]
+  [TRANSFORM_2D, GRADIENT_STOPS, GRADIENT_VIA_POSITION, FONT_VARIANT_NUMERIC, FONT_VARIANT_LIGATURES, BORDER_SPACING]
     .flatMap(value => value.match(/--tc-[a-z-]+/g) ?? []),
 )
 

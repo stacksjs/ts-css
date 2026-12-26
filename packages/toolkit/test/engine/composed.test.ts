@@ -25,7 +25,7 @@ function computed(classes: string, property: string): string {
   const innermost = /var\((--[\w-]+)(?:,([^()]*))?\)/
   for (let match = innermost.exec(value); match; match = innermost.exec(value))
     value = value.replace(match[0], () => declarations.get(match![1]!) ?? match![2]!.trim())
-  return value.replace(/\s+/g, ' ').trim()
+  return value.replace(/\s+/g, ' ').replaceAll(' ,', ',').trim()
 }
 
 describe('utilities that share a property', () => {
