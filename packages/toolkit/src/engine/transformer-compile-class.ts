@@ -36,6 +36,32 @@ function simpleHash(str: string): string {
   return Math.abs(hash).toString(36)
 }
 
+interface MarkedAttribute {
+  /** Where the value starts and ends, without its quotes. */
+  start: number
+  end: number
+  classes: string[]
+}
+
+/**
+ * Every `class=":tc: ..."` and `className=":tc: ..."`. A value ends at the
+ * quote it starts with: `content-['x']` may have the other kind in it.
+ */
+function* markedAttributes(content: string, trigger: string): Generator<MarkedAttribute> {
+  for (const match of content.matchAll(/(?<![\w$.:@-])class(?:Name)?\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    const value = match[1] ?? match[2]!
+    const text = value.trimStart()
+    if (!text.startsWith(trigger))
+      continue
+    // Sorted and without repeats, so that the same classes share a name.
+    const classes = [...new Set(text.slice(trigger.length).split(/\s+/).filter(Boolean))].sort()
+    if (classes.length === 0)
+      continue
+    const end = match.index + match[0].length - 1
+    yield { start: end - value.length, end, classes }
+  }
+}
+
 /**
  * Extract compile class markers from content
 */
@@ -43,37 +69,9 @@ export function extractCompileClasses(
   content: string,
   options: CompileClassOptions = {},
 ): Map<string, string[]> {
-  const trigger = options.trigger || ':tc:'
   const compiledClasses = new Map<string, string[]>()
-
-  // Match class attributes with the trigger
-  // Supports: class=":uno: ..." and className=":uno: ..."
-  const classRegex = /(?:class|className)=["']([^"']*)["']/g
-  let match: RegExpExecArray | null
-
-  // eslint-disable-next-line no-cond-assign
-  while ((match = classRegex.exec(content)) !== null) {
-    const fullClass = match[1]
-
-    // Check if it starts with the trigger
-    if (fullClass.trim().startsWith(trigger)) {
-      // Remove the trigger and get the classes
-      const classes = fullClass
-        .replace(trigger, '')
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-
-      if (classes.length > 0) {
-        // Generate a unique identifier for this group of classes
-        const classKey = classes.sort().join(' ')
-        if (!compiledClasses.has(classKey)) {
-          compiledClasses.set(classKey, classes)
-        }
-      }
-    }
-  }
-
+  for (const { classes } of markedAttributes(content, options.trigger || ':tc:'))
+    compiledClasses.set(classes.join(' '), classes)
   return compiledClasses
 }
 
@@ -85,50 +83,16 @@ export function transformContent(
   compiledClassMap: Map<string, string>,
   options: CompileClassOptions = {},
 ): string {
-  const trigger = options.trigger || ':tc:'
-  let transformed = content
-
-  const classRegex = /(?:class|className)=["']([^"']*)["']/g
-  let match: RegExpExecArray | null
-
-  // We need to replace in reverse order to maintain string positions
-  const replacements: Array<{ start: number, end: number, replacement: string }> = []
-
-  // eslint-disable-next-line no-cond-assign
-  while ((match = classRegex.exec(content)) !== null) {
-    const fullClass = match[1]
-
-    if (fullClass.trim().startsWith(trigger)) {
-      const classes = fullClass
-        .replace(trigger, '')
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean)
-
-      const classKey = classes.sort().join(' ')
-      const generatedClass = compiledClassMap.get(classKey)
-
-      if (generatedClass) {
-        const attrName = match[0].startsWith('class=') ? 'class' : 'className'
-        const quote = match[0].includes('"') ? '"' : '\''
-        const replacement = `${attrName}=${quote}${generatedClass}${quote}`
-
-        replacements.push({
-          start: match.index,
-          end: match.index + match[0].length,
-          replacement,
-        })
-      }
-    }
+  let transformed = ''
+  let copied = 0
+  for (const { start, end, classes } of markedAttributes(content, options.trigger || ':tc:')) {
+    const className = compiledClassMap.get(classes.join(' '))
+    if (className === undefined)
+      continue
+    transformed += content.slice(copied, start) + className
+    copied = end
   }
-
-  // Apply replacements in reverse order
-  for (let i = replacements.length - 1; i >= 0; i--) {
-    const { start, end, replacement } = replacements[i]
-    transformed = transformed.substring(0, start) + replacement + transformed.substring(end)
-  }
-
-  return transformed
+  return transformed + content.slice(copied)
 }
 
 /**

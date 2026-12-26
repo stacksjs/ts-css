@@ -320,3 +320,19 @@ describe('compiled classes generate real CSS (build integration)', () => {
     }
   })
 })
+
+describe('markers next to other text', () => {
+  const names = (content: string): string[] => [...extractCompileClasses(content).values()].map(classes => classes.join(' '))
+
+  it('ends a value at the quote it starts with', () => {
+    expect(names(`<i class=":tc: content-['x'] p-4">`)).toEqual([`content-['x'] p-4`])
+    expect(names(`<i className=':tc: content-["x"]'>`)).toEqual([`content-["x"]`])
+    const transformer = new CompileClassTransformer({ hashFn: () => 'x' })
+    expect(transformer.processFile(`<i class = ":tc: content-['x']" id='a'>`).content).toBe(`<i class = "tc-x" id='a'>`)
+  })
+
+  it('counts a repeated class once, and ignores other attributes', () => {
+    expect(names('<i class=":tc: p-4 flex p-4"><b class=":tc: flex p-4">')).toEqual(['flex p-4'])
+    expect(names('<i data-class=":tc: p-4" superclass=":tc: p-4">')).toEqual([])
+  })
+})
