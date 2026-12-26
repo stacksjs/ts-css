@@ -1,7 +1,7 @@
 import type { CompileClassTransformer } from './transformer-compile-class'
 import type { ExtractClassesOptions } from './extract'
-import { Glob } from 'bun'
 import { extractClasses } from './extract'
+import { findFiles } from './files'
 
 /**
  * How many files to read at once. High enough to keep the disk busy, low
@@ -32,37 +32,7 @@ export class Scanner {
   async scan(): Promise<ScanResult> {
     const allClasses = new Set<string>()
     const transformedFiles = new Map<string, string>()
-    // Overlapping patterns previously read and transformed the same file
-    // once per pattern — wasted I/O and duplicate transformer passes.
-    const seenFiles = new Set<string>()
-
-    // Indexed rather than pushed, so the reported order follows the config
-    // instead of whichever glob happened to finish first.
-    const patternMatched: boolean[] = Array.from({ length: this.patterns.length }, () => false)
-
-    // Walk every pattern concurrently, collecting paths only. Reading is a
-    // separate phase so that one pattern matching thousands of files doesn't
-    // serialise them all behind a single async iterator.
-    const files: string[] = []
-    await Promise.all(
-      this.patterns.map(async (pattern, index) => {
-        try {
-          const glob = new Glob(pattern)
-          for await (const file of glob.scan('.')) {
-            patternMatched[index] = true
-            if (seenFiles.has(file))
-              continue
-            seenFiles.add(file)
-            files.push(file)
-          }
-        }
-        catch {
-          // A pattern rooted at a directory that doesn't exist makes Bun's
-          // glob throw ENOENT. That's a config typo, not a reason to abort the
-          // build — it comes back as an unmatched pattern like any other.
-        }
-      }),
-    )
+    const { files, unmatched } = await findFiles(this.patterns)
 
     // Globs and reads finish in no fixed order, but within one utility rank
     // rules emit in the order their classes were found. Merge each file's
@@ -109,9 +79,7 @@ export class Scanner {
         allClasses.add(cls)
     }
 
-    const unmatchedPatterns = this.patterns.filter((_, index) => !patternMatched[index])
-
-    return { classes: allClasses, transformedFiles, unmatchedPatterns }
+    return { classes: allClasses, transformedFiles, unmatchedPatterns: unmatched }
   }
 
   /**

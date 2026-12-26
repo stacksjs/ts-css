@@ -47,7 +47,8 @@ const config = {
 
 - Use specific patterns to improve scan performance
 
-- Exclude `node_modules` and build directories
+- Leave files out with a pattern that starts with `!`, such as `'!./src/**/*.test.tsx'`
+- `node_modules` is skipped unless a pattern names it; exclude build directories yourself
 - Include all file types where you use utility classes
 
 ### output

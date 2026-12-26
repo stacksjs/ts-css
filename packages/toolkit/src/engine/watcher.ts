@@ -1,6 +1,6 @@
 import type { Stats } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { Glob } from 'bun'
+import { findFiles } from './files'
 
 /** When each file changed last, and its size. */
 export type Snapshot = Map<string, string>
@@ -25,16 +25,8 @@ export class Watcher {
   constructor(private readonly patterns: readonly string[], private readonly extra: readonly string[] = []) {}
 
   async snapshot(): Promise<Snapshot> {
-    const paths = new Set(this.extra)
-    await Promise.all(this.patterns.map(async (pattern) => {
-      try {
-        for await (const file of new Glob(pattern).scan('.'))
-          paths.add(file)
-      }
-      catch {
-        // Its directory does not exist, or not yet.
-      }
-    }))
+    const { files } = await findFiles(this.patterns)
+    const paths = new Set([...this.extra, ...files])
     const snapshot: Snapshot = new Map()
     await Promise.all(Array.from(paths, async (path) => {
       let stats: Stats

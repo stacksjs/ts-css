@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { Glob } from 'bun'
+import { findFiles } from '../files'
 import { importStyleModule } from './evaluate'
 import { renderStyles } from './registry'
 
@@ -33,26 +33,11 @@ export async function collectStyles(
   options: { minify?: boolean, cwd?: string } = {},
 ): Promise<CollectResult> {
   const cwd = options.cwd ?? process.cwd()
-  const seen = new Set<string>()
-  const matched: boolean[] = Array.from({ length: patterns.length }, () => false)
-
-  await Promise.all(patterns.map(async (pattern, index) => {
-    try {
-      const glob = new Glob(pattern)
-      for await (const file of glob.scan(cwd)) {
-        matched[index] = true
-        seen.add(resolve(cwd, file))
-      }
-    }
-    catch {
-      // A pattern rooted at a missing directory throws ENOENT. That's a config
-      // typo, not a reason to fail the build — it comes back as unmatched.
-    }
-  }))
+  const { files, unmatched } = await findFiles(patterns, cwd)
 
   // Sorted so module evaluation order — and therefore the order equal-priority
   // rules land in the stylesheet — doesn't depend on filesystem iteration.
-  const modules = [...seen].sort()
+  const modules = files.map(file => resolve(cwd, file)).sort()
 
   for (const module of modules)
     await importStyleModule(module)
@@ -60,6 +45,6 @@ export async function collectStyles(
   return {
     css: renderStyles(options.minify ?? false),
     modules,
-    unmatchedPatterns: patterns.filter((_, index) => !matched[index]),
+    unmatchedPatterns: unmatched,
   }
 }

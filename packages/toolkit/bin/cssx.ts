@@ -4,10 +4,10 @@ import { existsSync } from 'node:fs'
 import { unlink } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import process from 'node:process'
-import { Glob } from 'bun'
 import { CLI } from '@stacksjs/clapp'
 import { version } from '../package.json'
 import { build, buildAndWrite } from '../src/engine/build'
+import { findFiles } from '../src/engine/files'
 import { parseClass } from '../src/engine/parser'
 import { tailwindPreflight } from '../src/engine/preflight'
 import { loadProjectConfig } from '../src/engine/project'
@@ -280,16 +280,7 @@ cli
       // reflects usage, not scan order (the classes set is de-duplicated).
       const counts = new Map<string, number>()
       for (const cls of result.classes) counts.set(cls, 0)
-      const files = new Set<string>()
-      for (const pattern of baseConfig.content) {
-        try {
-          for await (const file of new Glob(pattern).scan('.'))
-            files.add(file)
-        }
-        catch {
-          // Its directory does not exist, which the build has reported.
-        }
-      }
+      const { files } = await findFiles(baseConfig.content)
       for (const file of files) {
         let content: string
         try {
