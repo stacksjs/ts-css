@@ -317,6 +317,8 @@ export interface ParsedClass {
   value?: string
   important: boolean
   arbitrary: boolean
+  /** `value` ends in the modifier of a bracketed value: `bg-[#fff]/50`. */
+  modified?: boolean
   /** The slash modifier originated from bracket syntax such as `/[0.5]`. */
   modifierArbitrary?: boolean
   typeHint?: string // Type hint for arbitrary values, e.g., 'color' in text-[color:var(--muted)]
@@ -325,7 +327,10 @@ export interface ParsedClass {
 export interface CSSRule {
   selector: string
   properties: Record<string, string>
+  /** Every at-rule around the rule, outermost first, in one string. */
   mediaQuery?: string
+  /** The same at-rules one by one. */
+  atRules?: string[]
   childSelector?: string // For utilities like space-x that need child selectors
 }
 

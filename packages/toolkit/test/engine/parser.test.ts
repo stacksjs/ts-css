@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
-import { arbitraryBreakpoint, CSSGenerator } from '../../src/engine/generator'
+import { CSSGenerator } from '../../src/engine/generator'
+import { arbitraryBreakpoint } from '../../src/engine/variants'
 import { extractClasses, parseClass } from '../../src/engine/parser'
 
 describe('parseClass', () => {
@@ -813,7 +814,8 @@ describe('parseClass - gradient stop opacity (regression)', () => {
   it('parses from-<arbitrary-color>/<alpha>', () => {
     const r = parseClass('from-[#FF3E54]/60')
     expect(r.utility).toBe('from')
-    expect(r.value).toBe('[#FF3E54]/60')
+    expect(r.value).toBe('#FF3E54/60')
+    expect(r.modified).toBe(true)
   })
 })
 
@@ -848,10 +850,10 @@ describe('parseClass - arbitrary value with arbitrary modifier (regression)', ()
     expect(r.value).toBe('14px/1.5')
   })
 
-  it('parses negative arbitrary-with-modifier', () => {
-    const r = parseClass('-top-[10px]/[2]')
-    expect(r.utility).toBe('top')
-    expect(r.value).toBe('-10px/2')
+  it('generates nothing for a modifier on a value that takes none', () => {
+    const gen = new CSSGenerator(defaultConfig)
+    gen.generate('-top-[10px]/[2]')
+    expect(gen.toCSS(false)).toBe('')
   })
 })
 

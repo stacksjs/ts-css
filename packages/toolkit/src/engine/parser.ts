@@ -1,4 +1,5 @@
 import type { AttributifyConfig, BracketSyntaxConfig, ParsedClass } from './types'
+import { bracketed, decodeArbitrary, splitTopLevel, unwrapArbitrary } from './arbitrary'
 import { negate } from './format'
 
 /**
@@ -123,215 +124,11 @@ const SPECIAL_CHARS_REGEX = /[%#()]/
 // Groups are non-capturing: the callers only ever test, so capturing made the
 // engine build a match array per call for nothing.
 const CSS_UNITS_REGEX = /^\d+(?:\.\d+)?(?:px|rem|em|vh|vw|dvh|dvw|svh|svw|lvh|lvw|ch|ex|lh|cap|ic|rlh|vi|vb|vmin|vmax|cqw|cqh|cqi|cqb|cqmin|cqmax|cm|mm|in|pt|pc|Q)$/
-const MATH_FUNCTIONS = [
-  'calc',
-  'min',
-  'max',
-  'clamp',
-  'mod',
-  'rem',
-  'sin',
-  'cos',
-  'tan',
-  'asin',
-  'acos',
-  'atan',
-  'atan2',
-  'pow',
-  'sqrt',
-  'hypot',
-  'log',
-  'exp',
-  'round',
-] as const
-const MATH_FUNCTION_SET = new Set<string>(MATH_FUNCTIONS)
-
 /**
  * Check if value needs arbitrary bracket syntax
 */
 function needsArbitraryBrackets(value: string): boolean {
   return SPECIAL_CHARS_REGEX.test(value) || CSS_UNITS_REGEX.test(value)
-}
-
-/**
- * CSS math requires whitespace around binary + and - operators. Arbitrary
- * values commonly omit it because spaces delimit utility classes, so match
- * Tailwind's decoding semantics and restore operator whitespace while
- * preserving unary signs, scientific notation, and nested non-math functions.
- */
-function addWhitespaceAroundMathOperators(value: string): string {
-  if (!MATH_FUNCTIONS.some(fn => value.includes(`${fn}(`)))
-    return value
-
-  let result = ''
-  const formattable: boolean[] = []
-  let valuePosition: number | null = null
-  let lastValuePosition: number | null = null
-
-  for (let index = 0; index < value.length; index++) {
-    const character = value.charCodeAt(index)
-
-    if (character >= 0x30 && character <= 0x39) {
-      valuePosition = index
-    }
-    else if (
-      valuePosition !== null
-      && (
-        character === 0x25
-        || (character >= 0x61 && character <= 0x7A)
-        || (character >= 0x41 && character <= 0x5A)
-      )
-    ) {
-      valuePosition = index
-    }
-    else {
-      lastValuePosition = valuePosition
-      valuePosition = null
-    }
-
-    if (character === 0x28) {
-      result += value[index]
-      let functionStart = index
-
-      for (let cursor = index - 1; cursor >= 0; cursor--) {
-        const inner = value.charCodeAt(cursor)
-        if (
-          (inner >= 0x30 && inner <= 0x39)
-          || (inner >= 0x61 && inner <= 0x7A)
-        ) {
-          functionStart = cursor
-        }
-        else {
-          break
-        }
-      }
-
-      const functionName = value.slice(functionStart, index)
-      if (MATH_FUNCTION_SET.has(functionName))
-        formattable.unshift(true)
-      else if (formattable[0] && functionName === '')
-        formattable.unshift(true)
-      else
-        formattable.unshift(false)
-
-      continue
-    }
-
-    if (character === 0x29) {
-      result += value[index]
-      formattable.shift()
-      continue
-    }
-
-    if (character === 0x2C && formattable[0]) {
-      result += ', '
-      continue
-    }
-
-    if (character === 0x20 && formattable[0] && result.charCodeAt(result.length - 1) === 0x20)
-      continue
-
-    const isMathOperator = character === 0x2B
-      || character === 0x2D
-      || character === 0x2A
-      || character === 0x2F
-
-    if (isMathOperator && formattable[0]) {
-      const trimmed = result.trimEnd()
-      const previous = trimmed.charCodeAt(trimmed.length - 1)
-      const previousPrevious = trimmed.charCodeAt(trimmed.length - 2)
-      const next = value.charCodeAt(index + 1)
-      const previousIsOperator = previous === 0x2B
-        || previous === 0x2D
-        || previous === 0x2A
-        || previous === 0x2F
-      const nextIsOperator = next === 0x2B
-        || next === 0x2D
-        || next === 0x2A
-        || next === 0x2F
-
-      if (
-        (previous === 0x65 || previous === 0x45)
-        && previousPrevious >= 0x30
-        && previousPrevious <= 0x39
-      ) {
-        result += value[index]
-      }
-      else if (previousIsOperator || previous === 0x28 || previous === 0x2C) {
-        result += value[index]
-      }
-      else if (value.charCodeAt(index - 1) === 0x20) {
-        result += `${value[index]} `
-      }
-      else if (
-        (previous >= 0x30 && previous <= 0x39)
-        || (next >= 0x30 && next <= 0x39)
-        || previous === 0x29
-        || next === 0x28
-        || nextIsOperator
-        || (lastValuePosition !== null && lastValuePosition === index - 1)
-      ) {
-        result += ` ${value[index]} `
-      }
-      else {
-        result += value[index]
-      }
-
-      continue
-    }
-
-    result += value[index]
-  }
-
-  return result
-}
-
-/**
- * Convert underscores to spaces in arbitrary values (Tailwind convention).
- * e.g. grid-cols-[120px_1fr_200px] → "120px 1fr 200px"
- *      max-h-[calc(100vh_-_120px)] → "calc(100vh - 120px)"
- *
- * Only `url(...)` preserves underscores — URLs legitimately contain them and
- * auto-converting would corrupt paths. Every other CSS function (calc, clamp,
- * min, max, var, linear-gradient, etc.) uses spaces around operators, so
- * underscores there are always stand-ins for spaces.
- *
- * To emit a literal underscore in a non-url value, escape it as `\_`.
- */
-function convertArbitraryUnderscores(value: string): string {
-  if (!value.includes('_'))
-    return addWhitespaceAroundMathOperators(value)
-
-  let result = ''
-  let i = 0
-  while (i < value.length) {
-    const ch = value[i]
-
-    // Escaped underscore → literal underscore, skip the backslash.
-    if (ch === '\\' && value[i + 1] === '_') {
-      result += '_'
-      i += 2
-      continue
-    }
-
-    // Detect url(...) and copy its contents verbatim, preserving underscores.
-    if (ch === 'u' && value.slice(i, i + 4) === 'url(') {
-      const start = i
-      let depth = 1
-      i += 4
-      while (i < value.length && depth > 0) {
-        if (value[i] === '(') depth++
-        else if (value[i] === ')') depth--
-        i++
-      }
-      result += value.slice(start, i)
-      continue
-    }
-
-    result += ch === '_' ? ' ' : ch
-    i++
-  }
-  return addWhitespaceAroundMathOperators(result)
 }
 
 /**
@@ -384,16 +181,16 @@ const bracketUtilityMappings: Record<string, {
     expand: (part, aliases) => {
       const aliased = aliases[part] || part
       // grid[cols-3] -> grid-cols-3
-      if (part.startsWith('cols-') || part.startsWith('rows-')) {
-        return `grid-${part}`
+      if (aliased.startsWith('cols-') || aliased.startsWith('rows-')) {
+        return `grid-${aliased}`
       }
       // grid[flow-row] -> grid-flow-row
-      if (part.startsWith('flow-')) {
-        return `grid-${part}`
+      if (aliased.startsWith('flow-')) {
+        return `grid-${aliased}`
       }
       // grid[gap-4] -> gap-4
-      if (part.startsWith('gap-')) {
-        return part
+      if (aliased.startsWith('gap-')) {
+        return aliased
       }
       return null
     },
@@ -928,25 +725,7 @@ function configFingerprint(config?: BracketSyntaxConfig): string {
  * arbitrary-property branch and the general variant/utility split need this.
  */
 export function splitTopLevelColons(className: string): string[] {
-  const parts: string[] = []
-  let current = ''
-  let bracketDepth = 0
-  for (let i = 0; i < className.length; i++) {
-    const ch = className[i]
-    if (ch === '[')
-      bracketDepth++
-    else if (ch === ']')
-      bracketDepth--
-    if (ch === ':' && bracketDepth === 0) {
-      parts.push(current)
-      current = ''
-    }
-    else {
-      current += ch
-    }
-  }
-  parts.push(current)
-  return parts
+  return splitTopLevel(className, ':')
 }
 
 /**
@@ -1308,570 +1087,189 @@ export function parseClass(className: string): ParsedClass {
     return cached
   }
 
-  // parseClassImpl builds everything but `base`; fill it in place rather than
-  // spreading into a new object, so parsing stays a single allocation.
-  const result = parseClassImpl(className) as ParsedClass
-  result.base = stripVariantsAndImportant(result)
-  cacheSet(parseCache, className, result)
-  return result
+  return cacheSet(parseCache, className, parseClassImpl(className))
 }
 
-const OPACITY_UTILITIES = new Set([
+/** Utilities whose value can take a modifier: `bg-[#fff]/50`, `text-[14px]/[1.5]`. */
+const MODIFIED_UTILITIES: ReadonlySet<string> = new Set([
   'bg', 'text', 'border', 'ring', 'placeholder', 'divide', 'accent', 'caret',
   'fill', 'stroke', 'outline', 'decoration', 'shadow', 'ring-offset',
-  'from', 'via', 'to',
+  'from', 'via', 'to', 'border-t', 'border-r', 'border-b', 'border-l',
+  'border-x', 'border-y', 'border-s', 'border-e', 'border-bs', 'border-be',
+  'inset-shadow', 'inset-ring', 'text-shadow', 'drop-shadow', 'column-rule',
+  'text-emphasis-color', 'scrollbar-thumb', 'scrollbar-track',
 ])
-const OPACITY_VALUE_RE = /^(.+?)\/(\d+|\[\d*\.?\d+\])$/
-const FRACTION_VALUE_RE = /^(\d+)\/(\d+)$/
+
+/** Utilities that are a single word even though they contain a dash. */
+const WHOLE_NAMES: ReadonlySet<string> = new Set([
+  'inline-block', 'inline-flex', 'inline-grid', 'flex-row', 'flex-row-reverse',
+  'flex-col', 'flex-col-reverse', 'flex-wrap', 'flex-wrap-reverse',
+  'flex-nowrap', 'flex-1', 'flex-auto', 'flex-initial', 'flex-none',
+  'flex-grow', 'flex-shrink', 'divide-x', 'divide-y', 'drop-shadow',
+])
 
 /**
- * Split a utility token into its name and value at the first dash, requiring
- * the name to be dash-separated runs of lowercase letters and the value to be
- * non-empty: `bg-red-500` → `['bg', 'red-500']`.
- *
- * Replaces `/^([a-z]+(?:-[a-z]+)*?)-(.+)$/`, which matched the same strings
- * but through a nested unbounded quantifier — the classic super-linear
- * backtracking shape, and paid for on every class that reaches this point.
- * A single left-to-right scan is both linear and allocation-free.
+ * Utilities whose own name contains a dash. Any other name ends at the first
+ * one: without `font-stretch` here, `font-stretch-expanded` would be the
+ * value `stretch-expanded` of `font`.
  */
-function splitUtilityValue(token: string): [string, string] | undefined {
-  let segmentHasLetter = false
-  for (let i = 0; i < token.length; i++) {
-    const code = token.charCodeAt(i)
-    if (code === 45) { // '-'
-      // An empty segment (leading or doubled dash) can't start a utility name.
-      if (!segmentHasLetter || i + 1 >= token.length)
-        return undefined
-      return [token.slice(0, i), token.slice(i + 1)]
-    }
-    if (code >= 97 && code <= 122) { // a-z
-      segmentHasLetter = true
-      continue
-    }
-    // Anything else before the first dash means there is no valid name here.
-    return undefined
-  }
-  return undefined
-}
+const DASHED_NAMES: ReadonlySet<string> = new Set([
+  'animate-delay', 'animate-duration', 'animate-ease', 'animate-iteration', 'auto-cols',
+  'auto-rows', 'backdrop-blur', 'backdrop-brightness', 'backdrop-contrast',
+  'backdrop-grayscale', 'backdrop-hue-rotate', 'backdrop-invert',
+  'backdrop-opacity', 'backdrop-saturate', 'backdrop-sepia', 'bg-blend',
+  'border-b', 'border-be', 'border-bs', 'border-e', 'border-l',
+  'border-opacity', 'border-r', 'border-s', 'border-spacing',
+  'border-spacing-x', 'border-spacing-y', 'border-t', 'border-x', 'border-y',
+  'col-end', 'col-span', 'col-start', 'column-gap', 'column-rule', 'divide-x',
+  'divide-y', 'drop-shadow', 'flex-grow', 'flex-shrink', 'font-features',
+  'font-stretch',
+  'form-checkbox', 'form-input', 'form-multiselect', 'form-radio',
+  'form-select', 'form-textarea', 'gap-x', 'gap-y', 'grid-cols', 'grid-flow',
+  'grid-rows', 'hue-rotate', 'inset-be', 'inset-bs', 'inset-e', 'inset-s',
+  'inset-x', 'inset-y', 'justify-self', 'line-clamp', 'list-image',
+  'mask-clip', 'mask-composite', 'mask-image', 'mask-mode', 'mask-origin',
+  'mask-position', 'mask-repeat', 'mask-size', 'mask-type', 'max-block',
+  'max-h', 'max-inline', 'max-w', 'min-block', 'min-h', 'min-inline', 'min-w',
+  'mix-blend', 'outline-offset', 'overflow-x', 'overflow-y',
+  'perspective-origin', 'ring-offset', 'ring-opacity', 'rotate-x', 'rotate-y',
+  'rotate-z', 'rounded-b', 'rounded-bl', 'rounded-br', 'rounded-e',
+  'rounded-ee', 'rounded-es', 'rounded-l', 'rounded-r', 'rounded-s',
+  'rounded-se', 'rounded-ss', 'rounded-t', 'rounded-tl', 'rounded-tr',
+  'row-end', 'row-span', 'row-start', 'scale-x', 'scale-y', 'scale-z',
+  'scroll-m', 'scroll-mb', 'scroll-mbe', 'scroll-mbs', 'scroll-me',
+  'scroll-ml', 'scroll-mr', 'scroll-ms', 'scroll-mt', 'scroll-mx',
+  'scroll-my', 'scroll-p', 'scroll-pb', 'scroll-pbe', 'scroll-pbs',
+  'scroll-pe', 'scroll-pl', 'scroll-pr', 'scroll-ps', 'scroll-pt',
+  'scroll-px', 'scroll-py', 'scrollbar-thumb', 'scrollbar-track', 'skew-x',
+  'skew-y', 'space-x', 'space-y', 'stroke-dasharray', 'stroke-dashoffset',
+  'text-emphasis', 'text-emphasis-color', 'text-shadow', 'translate-x',
+  'translate-y', 'translate-z', 'underline-offset', 'word-spacing',
+])
+
+/** Utilities that take the name of a property, which a variable can look like. */
+const NAME_UTILITIES: ReadonlySet<string> = new Set(['transition', 'will-change', 'animate'])
+
+/** `color:`, `length:` and the like: which kind of value a bracketed one is. */
+const TYPE_HINT = /^(color|length|size|bg-size|url|number|percentage|position|line-width|absolute-size|relative-size|image|angle|time|flex|string|family-name):(.*)$/is
+
+/** `[mask-type:luminance]`, `[--My_Var2:1px]` */
+const ARBITRARY_PROPERTY = /^\[(--[\w-]+|[a-z-]+):(.+)\]$/s
+
+/** Everything in a class name after its variants and important marker. */
+type UtilityParts = Pick<ParsedClass, 'utility' | 'value' | 'arbitrary' | 'modified' | 'modifierArbitrary' | 'typeHint'>
 
 /**
- * Strip variant prefixes and the important marker off `raw`, leaving the bare
- * utility token. Computed once per class and memoized alongside the rest of
- * the parse, so whole-class lookups cost nothing extra at match time.
+ * Split a class into variants, utility and value. The variants are peeled off
+ * outside brackets, since those in `[&:hover]:` or `[color:red]` have colons
+ * of their own, so every kind of variant works with every kind of utility.
  */
-function stripVariantsAndImportant(parsed: Omit<ParsedClass, 'base'>): string {
-  let base = parsed.raw
-  for (const variant of parsed.variants) {
-    if (base.startsWith(`${variant}:`))
-      base = base.slice(variant.length + 1)
-  }
-  if (parsed.important) {
-    // Prefix form (`!p-4`, and `hover:!p-4` once the variant is gone) or the
-    // v4 suffix form (`p-4!`).
-    if (base.charCodeAt(0) === 33)
-      base = base.slice(1)
-    else if (base.charCodeAt(base.length - 1) === 33)
-      base = base.slice(0, -1)
-  }
-  return base
-}
-
-/**
- * Internal implementation of parseClass
-*/
-function parseClassImpl(className: string): Omit<ParsedClass, 'base'> {
-  // Check for important modifier. Supports both Tailwind v3 prefix form
-  // (`!p-4`) and v4 suffix form (`p-4!`). Suffix form is checked BEFORE
-  // rejecting arbitrary-value brackets so `p-4!` peels the bang off cleanly
-  // while `p-[4]!` and `[color:red]!` still work.
+function parseClassImpl(className: string): ParsedClass {
+  const variants = splitTopLevel(className, ':')
+  let token = variants.pop()!
   let important = false
-  let cleanClassName = className
-  if (className.startsWith('!')) {
+
+  // `!p-4` and `hover:!p-4`, or Tailwind v4's `p-4!`; `!hover:p-4` as well.
+  const first = variants.length > 0 ? variants[0]! : ''
+  if (first.length > 1 && first.startsWith('!')) {
     important = true
-    cleanClassName = className.slice(1)
+    variants[0] = first.slice(1)
   }
-  else if (className.endsWith('!') && className.length > 1) {
+  if (token.startsWith('!')) {
     important = true
-    cleanClassName = className.slice(0, -1)
+    token = token.slice(1)
   }
-
-  // Arbitrary properties, with or without variants:
-  //   [color:red]                 [mask-type:luminance]
-  //   hover:[border-color:red]    @sm:[color:red]    [&>p]:[color:red]
-  //
-  // This used to match `^\[…\]$` against the WHOLE class, which anchored on a
-  // leading bracket — so any variant prefix made it fail and the class silently
-  // emitted nothing at all. The bare form worked and `hover:border-[red]`
-  // worked, so only the combination was lost, which is what made it hard to
-  // notice. See ts-css#36.
-  //
-  // The colons inside the brackets belong to the VALUE, so the variants are
-  // peeled off with the bracket-aware split rather than `split(':')`. That also
-  // means every variant shape works here, not just the `[a-z-]+:` ones: `@sm:`,
-  // `*:`, `nth-[3n+1]:` and `data-[state=open]:` included.
-  {
-    const segments = splitTopLevelColons(cleanClassName)
-    let token = segments[segments.length - 1]
-    // `hover:![color:red]` puts the bang between the last variant and the
-    // property, where the strip at the top of this function cannot see it.
-    let bangBeforeProperty = false
-    if (token.charCodeAt(0) === 33 && token.length > 1) { // '!'
-      bangBeforeProperty = true
-      token = token.slice(1)
-    }
-    const arbitraryPropMatch = token.match(/^\[([a-z-]+):(.+)\]$/)
-    if (arbitraryPropMatch) {
-      return {
-        raw: className,
-        variants: segments.slice(0, -1),
-        utility: arbitraryPropMatch[1],
-        // Arbitrary properties follow the same underscore-as-space convention
-        // as arbitrary values: `[background:center_/_cover]` needs to emit
-        // `center / cover`. url() content is preserved by the helper.
-        value: convertArbitraryUnderscores(arbitraryPropMatch[2]),
-        important: important || bangBeforeProperty,
-        arbitrary: true,
-      }
-    }
-  }
-
-  // Check for arbitrary-value + arbitrary-modifier shape:
-  //   text-[14px]/[1.5]       font-size with line-height
-  //   bg-[#FF3E54]/[0.33]     background color with arbitrary alpha
-  // The main preArbitraryMatch regex below ends on the last `]`, so when
-  // there are two bracket pairs it would swallow the slash into the value.
-  // Detect the shape first and split it cleanly.
-  const preArbitraryWithModifierMatch = cleanClassName.match(
-    /^((?:[a-z-]+:)*)(-?[a-z-]+?)-\[([^\]]+)\]\/\[([^\]]+)\]$/,
-  )
-  if (preArbitraryWithModifierMatch) {
-    const [, variantPart, utilityRaw, bracketValue, modifier] = preArbitraryWithModifierMatch
-    const variants = variantPart ? variantPart.split(':').filter(Boolean) : []
-    const isNegative = utilityRaw.startsWith('-')
-    const utilityName = isNegative ? utilityRaw.slice(1) : utilityRaw
-    let value = convertArbitraryUnderscores(bracketValue)
-    if (isNegative) value = negate(value)
-    return {
-      raw: className,
-      variants,
-      utility: utilityName,
-      // Encode the modifier as `value/modifier` — rules that care (fontSizeRule
-      // for line-height, colorRule for alpha) split on the first slash.
-      value: `${value}/${modifier}`,
-      important,
-      arbitrary: true,
-      modifierArbitrary: true,
-    }
-  }
-
-  // Check for arbitrary values with brackets BEFORE splitting on colons
-  // This handles cases like bg-[url(https://...)] where the URL contains colons
-  // Also handles type hints like text-[color:var(--muted)]
-  const preArbitraryMatch = cleanClassName.match(/^((?:[a-z-]+:)*)(-?[a-z-]+?)-\[(.+)\]$/)
-  if (preArbitraryMatch) {
-    const variantPart = preArbitraryMatch[1]
-    const variants = variantPart ? variantPart.split(':').filter(Boolean) : []
-
-    // Detect a leading `-` on the utility — Tailwind-style negative arbitrary
-    // values like `-mt-[20px]` or `-translate-x-[50%]`. Strip the sign from
-    // the utility name and fold it onto the value so rules that match
-    // `utility === 'mt'` still fire.
-    let utilityName = preArbitraryMatch[2]
-    const isNegative = utilityName.startsWith('-')
-    if (isNegative) utilityName = utilityName.slice(1)
-
-    let value = convertArbitraryUnderscores(preArbitraryMatch[3])
-    let typeHint: string | undefined
-
-    // Check for type hint in arbitrary value: text-[color:var(--muted)]
-    // Type hints are: color, length, url, number, percentage, position, etc.
-    // Don't match if it looks like a CSS variable var(--...) or CSS function
-    const typeHintMatch = value.match(/^(color|length|size|bg-size|url|number|percentage|position|line-width|absolute-size|relative-size|image|angle|time|flex|string|family-name):(.*)/i)
-    if (typeHintMatch) {
-      typeHint = typeHintMatch[1].toLowerCase()
-      value = typeHintMatch[2]
-    }
-
-    if (isNegative) value = negate(value)
-
-    return {
-      raw: className,
-      variants,
-      utility: utilityName,
-      value,
-      important,
-      arbitrary: true,
-      typeHint,
-    }
-  }
-
-  // Split on colons, but preserve colons inside brackets [...]
-  const parts = splitTopLevelColons(cleanClassName)
-
-  let utility = parts[parts.length - 1]
-  const variants = parts.slice(0, -1)
-
-  // Handle `!` placed between the last variant and the utility
-  // (`hover:!bg-red-500`). After splitting on `:`, the bang sits at the
-  // start of the utility token. Strip it and flag important. Mirror the
-  // trailing form too (`hover:p-4!`) for consistency with the top-of-file
-  // bang handling that covered the no-variant case.
-  if (utility.startsWith('!') && utility.length > 1) {
+  if (token.length > 1 && token.endsWith('!')) {
     important = true
-    utility = utility.slice(1)
-  }
-  else if (utility.endsWith('!') && utility.length > 1) {
-    important = true
-    utility = utility.slice(0, -1)
+    token = token.slice(0, -1)
   }
 
-  // cleanClassName is used below for the subsequent arbitrary-value /
-  // negative-value branches that rebuild the parsed shape from scratch.
-  // Keep it in sync with the stripped utility so those branches see the
-  // same token.
-  if (variants.length > 0) {
-    cleanClassName = `${variants.join(':')}:${utility}`
-  }
-  else {
-    cleanClassName = utility
-  }
+  return { raw: className, base: token, variants, important, ...parseUtility(token) }
+}
 
-  // Check for full utility names that should not be split
-  const fullUtilityNames = [
-    // Display utilities
-    'inline-block',
-    'inline-flex',
-    'inline-grid',
-    // Flex utilities without values
-    'flex-row',
-    'flex-row-reverse',
-    'flex-col',
-    'flex-col-reverse',
-    'flex-wrap',
-    'flex-wrap-reverse',
-    'flex-nowrap',
-    'flex-1',
-    'flex-auto',
-    'flex-initial',
-    'flex-none',
-    'flex-grow',
-    'flex-shrink',
-  ]
-  if (fullUtilityNames.includes(utility)) {
-    return {
-      raw: className,
-      variants,
-      utility,
-      value: undefined,
-      important,
-      arbitrary: false,
-    }
-  }
+function parseUtility(token: string): UtilityParts {
+  const property = token.startsWith('[') ? ARBITRARY_PROPERTY.exec(token) : null
+  if (property && bracketed(token) !== undefined)
+    return { utility: property[1]!, value: decodeArbitrary(property[2]!), arbitrary: true }
 
-  // Check for arbitrary values: w-[100px] or bg-[#ff0000] or text-[color:var(--muted)]
-  const arbitraryMatch = utility.match(/^([a-z-]+?)-\[(.+?)\]$/)
-  if (arbitraryMatch) {
-    let value = convertArbitraryUnderscores(arbitraryMatch[2])
-    let typeHint: string | undefined
+  const arbitrary = parseArbitraryValue(token)
+  if (arbitrary)
+    return arbitrary
+  if (WHOLE_NAMES.has(token))
+    return { utility: token, value: undefined, arbitrary: false }
 
-    // Check for type hint in arbitrary value: text-[color:var(--muted)]
-    // Type hints are: color, length, url, number, percentage, position, etc.
-    const typeHintMatch = value.match(/^(color|length|size|bg-size|url|number|percentage|position|line-width|absolute-size|relative-size|image|angle|time|flex|string|family-name):(.*)/i)
-    if (typeHintMatch) {
-      typeHint = typeHintMatch[1].toLowerCase()
-      value = typeHintMatch[2]
-    }
-
-    return {
-      raw: className,
-      variants,
-      utility: arbitraryMatch[1],
-      value,
-      important,
-      arbitrary: true,
-      typeHint,
-    }
-  }
-
-  // Handle compound utilities with specific prefixes
-  // grid-cols-3, grid-rows-2, translate-x-4, etc.
-  const compoundPrefixes = [
-    // Position utilities
-    'inset-x',
-    'inset-y',
-    // Border side utilities (border-t-0, border-r-2, etc.)
-    'border-t',
-    'border-r',
-    'border-b',
-    'border-l',
-    'border-x',
-    'border-y',
-    // Logical border utilities (for RTL support)
-    'border-s',
-    'border-e',
-    'grid-cols',
-    'grid-rows',
-    'grid-flow',
-    'auto-cols',
-    'auto-rows',
-    'col-span',
-    'row-span',
-    'col-start',
-    'col-end',
-    'row-start',
-    'row-end',
-    'translate-x',
-    'translate-y',
-    'translate-z',
-    'scale-x',
-    'scale-y',
-    'scale-z',
-    'rotate-x',
-    'rotate-y',
-    'rotate-z',
-    'skew-x',
-    'skew-y',
-    'scroll-m',
-    'scroll-mx',
-    'scroll-my',
-    'scroll-mt',
-    'scroll-mr',
-    'scroll-mb',
-    'scroll-ml',
-    'scroll-p',
-    'scroll-px',
-    'scroll-py',
-    'scroll-pt',
-    'scroll-pr',
-    'scroll-pb',
-    'scroll-pl',
-    'gap-x',
-    'gap-y',
-    'overflow-x',
-    'overflow-y',
-    'min-w',
-    'max-w',
-    'min-h',
-    'max-h',
-    'space-x',
-    'space-y',
-    'ring-offset',
-    'underline-offset',
-    'outline-offset',
-    'backdrop-blur',
-    'backdrop-brightness',
-    'backdrop-contrast',
-    'backdrop-grayscale',
-    'backdrop-invert',
-    'backdrop-saturate',
-    'backdrop-sepia',
-    'hue-rotate',
-    'drop-shadow',
-    'mask-clip',
-    'flex-grow',
-    'flex-shrink',
-    'mask-composite',
-    'mask-image',
-    'mask-mode',
-    'mask-origin',
-    'mask-position',
-    'mask-repeat',
-    'mask-size',
-    'mask-type',
-    'perspective-origin',
-    'justify-self',
-    'form-input',
-    'form-textarea',
-    'form-select',
-    'form-multiselect',
-    'form-checkbox',
-    'form-radio',
-    'mix-blend',
-    'bg-blend',
-    'line-clamp',
-    // The axes first: `border-spacing` would read `x-2` as its value.
-    'border-spacing-x',
-    'border-spacing-y',
-    'border-spacing',
-    'rounded-s',
-    'rounded-e',
-    'rounded-ss',
-    'rounded-se',
-    'rounded-es',
-    'rounded-ee',
-    // Physical rounded sides + corners (rounded-t-lg, rounded-tr-[6px], etc.).
-    // The generator has fast-path lookups for specific size keywords, but
-    // these prefixes are needed so arbitrary values and custom sizes fall
-    // through to the rule handlers that accept any value.
-    'rounded-t',
-    'rounded-r',
-    'rounded-b',
-    'rounded-l',
-    'rounded-tl',
-    'rounded-tr',
-    'rounded-bl',
-    'rounded-br',
-    'border-opacity',
-    'ring-opacity',
-    'stroke-dasharray',
-    'stroke-dashoffset',
-    'animate-iteration',
-    'animate-duration',
-    'animate-delay',
-    // `text-emphasis-color` must precede `text-emphasis`: the loop returns on
-    // the first `startsWith` match, so the more specific prefix has to win or
-    // `text-emphasis-color-red-500` parses as `text-emphasis` / `color-red-500`.
-    'text-emphasis-color',
-    'text-emphasis',
-    // `text-shadow` must be a compound prefix or `text-shadow-sm` parses as
-    // `text` / `shadow-sm` and the text-shadow rule never matches at all.
-    'text-shadow',
-    'word-spacing',
-    'column-gap',
-    'column-rule',
-    // Without these the parser splits at the first dash — `font-stretch-expanded`
-    // parsed as `font` / `stretch-expanded` and `list-image-none` as `list` /
-    // `image-none`, so fontStretchRule and listStyleImageRule (which match on
-    // the compound utility name) never fired for any input.
-    'font-stretch',
-    'list-image',
-  ]
-
-  // Special case for divide-x and divide-y (without values, they should be treated as compound)
-  // divide-x -> utility: "divide-x", value: undefined
-  // divide-x-2 -> utility: "divide-x", value: "2"
-  if (utility === 'divide-x' || utility === 'divide-y') {
-    return {
-      raw: className,
-      variants,
-      utility,
-      value: undefined,
-      important,
-      arbitrary: false,
-    }
-  }
-
-  // Check for divide-x-{width} and divide-y-{width}
-  const divideMatch = utility.match(/^(divide-[xy])-(.+)$/)
-  if (divideMatch) {
-    return {
-      raw: className,
-      variants,
-      utility: divideMatch[1],
-      value: divideMatch[2],
-      important,
-      arbitrary: false,
-    }
-  }
-
-  for (const prefix of compoundPrefixes) {
-    if (utility.startsWith(`${prefix}-`)) {
-      return {
-        raw: className,
-        variants,
-        utility: prefix,
-        value: utility.slice(prefix.length + 1),
-        important,
-        arbitrary: false,
-      }
-    }
-  }
-
-  // Check for negative values: -m-4, -top-4, -translate-x-4
-  if (utility.startsWith('-')) {
-    const positiveUtility = utility.slice(1)
-
-    // Try compound prefixes first
-    for (const prefix of compoundPrefixes) {
-      if (positiveUtility.startsWith(`${prefix}-`)) {
-        return {
-          raw: className,
-          variants,
-          utility: prefix,
-          value: `-${positiveUtility.slice(prefix.length + 1)}`,
-          important,
-          arbitrary: false,
-        }
-      }
-    }
-
-    // Regular negative value
-    const split = splitUtilityValue(positiveUtility)
-    if (split) {
-      return {
-        raw: className,
-        variants,
-        utility: split[0],
-        value: `-${split[1]}`,
-        important,
-        arbitrary: false,
-      }
-    }
-    // If no match, it's a standalone utility with just a negative sign (e.g., -flex doesn't make sense)
-    // Return as-is
-    return {
-      raw: className,
-      variants,
-      utility: positiveUtility,
-      value: undefined,
-      important,
-      arbitrary: false,
-    }
-  }
-
-  // Check for color opacity modifiers: bg-blue-500/50, text-red-500/75, bg-white/[0.04]
-  // Must come before fractional values to avoid conflict.
-  // Gradient stops (from/via/to) accept opacity too — `from-red-500/50`.
-  const split = splitUtilityValue(utility)
-  if (split) {
-    const [utilityName, rest] = split
-    const opacityMatch = rest.match(OPACITY_VALUE_RE)
-    if (opacityMatch && OPACITY_UTILITIES.has(utilityName)) {
-      return {
-        raw: className,
-        variants,
-        utility: utilityName,
-        value: `${opacityMatch[1]}/${opacityMatch[2]}`,
-        important,
-        arbitrary: false,
-      }
-    }
-
-    // Check for fractional values: w-1/2, h-3/4
-    const fractionMatch = rest.match(FRACTION_VALUE_RE)
-    if (fractionMatch) {
-      return {
-        raw: className,
-        variants,
-        utility: utilityName,
-        value: `${fractionMatch[1]}/${fractionMatch[2]}`,
-        important,
-        arbitrary: false,
-      }
-    }
-
-    // Regular utility-value pattern (e.g., text-current, p-4)
-    return {
-      raw: className,
-      variants,
-      utility: utilityName,
-      value: rest,
-      important,
-      arbitrary: false,
-    }
-  }
-
-  // If no dash, treat entire string as utility with no value (e.g., flex, block)
+  const negative = token.startsWith('-')
+  const positive = negative ? token.slice(1) : token
+  const split = splitUtilityName(positive)
+  if (split === undefined)
+    return { utility: positive, value: undefined, arbitrary: false }
   return {
-    raw: className,
-    variants,
-    utility,
-    value: undefined,
-    important,
+    utility: positive.slice(0, split),
+    value: `${negative ? '-' : ''}${positive.slice(split + 1)}`,
     arbitrary: false,
   }
 }
 
+/**
+ * `w-[10px]`, `-top-[3px]`, `text-[color:red]`, `bg-[#fff]/50` and
+ * `bg-[#fff]/[0.5]`, and the same with a variable: `w-(--x)`.
+ */
+function parseArbitraryValue(token: string): UtilityParts | undefined {
+  const match = /^(-?)([a-z][a-z-]*?)-(?=[[(])/.exec(token)
+  if (match === null)
+    return undefined
+  const utility = match[2]!
+  let text = token.slice(match[0].length)
+
+  let modifier: string | undefined
+  if (MODIFIED_UTILITIES.has(utility)) {
+    const pieces = splitTopLevel(text, '/')
+    if (pieces.length === 2 && pieces[1] !== '')
+      [text, modifier] = pieces as [string, string]
+  }
+
+  let value = unwrapArbitrary(text, NAME_UTILITIES.has(utility))
+  if (value === undefined)
+    return undefined
+  let typeHint: string | undefined
+  const hinted = TYPE_HINT.exec(value)
+  if (hinted) {
+    typeHint = hinted[1]!.toLowerCase()
+    value = hinted[2]!
+  }
+
+  if (match[1] === '-') {
+    // Only a number or a function has an opposite.
+    if (!/^[+-]?[\d.]|^[\w-]+\(/.test(value))
+      return undefined
+    value = negate(value)
+  }
+  if (modifier === undefined)
+    return { utility, value, arbitrary: true, typeHint }
+
+  // Rules that care about the modifier (a line height or an opacity) split it
+  // off again at the last slash outside brackets.
+  const fraction = unwrapArbitrary(modifier)
+  return { utility, value: `${value}/${fraction ?? modifier}`, arbitrary: true, modified: true, modifierArbitrary: fraction !== undefined, typeHint }
+}
+
+/** Where the dash after a utility's name is, or undefined when it has no value. */
+function splitUtilityName(token: string): number | undefined {
+  let split: number | undefined
+  for (let i = 0; i < token.length - 1; i++) {
+    const code = token.charCodeAt(i)
+    if (code === 45) { // '-'
+      if (i === 0 || token.charCodeAt(i - 1) === 45)
+        break
+      if (split === undefined || DASHED_NAMES.has(token.slice(0, i)))
+        split = i
+    }
+    else if (code < 97 || code > 122) { // not a-z
+      break
+    }
+  }
+  return split
+}
 
 /**
  * Does this segment name an arbitrary property — `[color:red]`?
