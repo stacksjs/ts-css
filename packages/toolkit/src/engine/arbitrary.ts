@@ -146,6 +146,9 @@ export function unwrapArbitrary(text: string, takesNames = false): string | unde
   // stands for a class that is not known here.
   if (inner === undefined || /[{}]/.test(inner.replace(/"[^"]*"|'[^']*'/g, '')))
     return undefined
+  // Dots stand for a value in prose, and only colors start with a `#`.
+  if (/^\.+$/.test(inner) || /^(?:[a-z-]+:)?#(?!(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})(?![a-z\d-]))/i.test(inner))
+    return undefined
   return decodeArbitrary(inner)
 }
 
