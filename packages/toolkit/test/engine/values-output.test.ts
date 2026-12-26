@@ -120,6 +120,8 @@ describe('what a class generates', () => {
     'border-t-[#ggg]',
     'font-[...]',
     'w-[...]',
+    'w-[length:...]',
+    'font-[number:...]',
     '-flex',
     '-border',
     '-bg-gradient-to-b',
