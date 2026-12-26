@@ -26,11 +26,15 @@ const config = {
 const config = {
   presets: [companyPreset],
 }
-```## Creating a Preset
+```
+
+## Creating a Preset
 
 ### Basic Preset Structure
 
-A preset is an object that implements the`Preset`interface:```typescript
+A preset is an object that implements the `Preset` interface:
+
+```typescript
 import type { Preset } from '@stacksjs/ts-css/engine'
 
 export const myPreset: Preset = {
@@ -52,7 +56,11 @@ export const myPreset: Preset = {
   ],
 }
 
-```### Simple Example```typescript
+```
+
+### Simple Example
+
+```typescript
 // presets/minimal.ts
 import type { Preset } from '@stacksjs/ts-css/engine'
 
@@ -77,9 +85,13 @@ export const minimalPreset: Preset = {
     'btn-outline': 'btn bg-white text-black hover:bg-gray-100',
   },
 }
-```## Using Presets
+```
 
-### Single Preset```typescript
+## Using Presets
+
+### Single Preset
+
+```typescript
 
 // css.config.ts
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -93,9 +105,13 @@ const config = {
 
 export default config
 
-```### Multiple Presets
+```
 
-Presets are merged in order, with later presets taking precedence:```typescript
+### Multiple Presets
+
+Presets are merged in order, with later presets taking precedence:
+
+```typescript
 import { basePreset } from './presets/base'
 import { componentsPreset } from './presets/components'
 import { utilitiesPreset } from './presets/utilities'
@@ -107,9 +123,13 @@ const config = {
     utilitiesPreset, // Applied last, overrides both
   ],
 }
-```### Extending Presets
+```
 
-You can extend a preset with additional configuration:```typescript
+### Extending Presets
+
+You can extend a preset with additional configuration:
+
+```typescript
 import { companyPreset } from '@company/ts-css-preset'
 
 const config = {
@@ -128,9 +148,13 @@ const config = {
   },
 }
 
-```## Preset Examples
+```
 
-### Design System Preset```typescript
+## Preset Examples
+
+### Design System Preset
+
+```typescript
 
 // presets/design-system.ts
 import type { Preset } from '@stacksjs/ts-css/engine'
@@ -209,7 +233,11 @@ export const designSystemPreset: Preset = {
     'label': 'block text-sm font-medium text-gray-700 mb-1',
   },
 }
-```### Component Library Preset```typescript
+```
+
+### Component Library Preset
+
+```typescript
 
 // presets/components.ts
 import type { Preset } from '@stacksjs/ts-css/engine'
@@ -252,7 +280,11 @@ export const componentsPreset: Preset = {
   },
 }
 
-```### Utility Preset```typescript
+```
+
+### Utility Preset
+
+```typescript
 // presets/utilities.ts
 import type { Preset } from '@stacksjs/ts-css/engine'
 
@@ -304,7 +336,11 @@ export const utilitiesPreset: Preset = {
     ],
   ],
 }
-```### Framework-Specific Preset```typescript
+```
+
+### Framework-Specific Preset
+
+```typescript
 
 // presets/react.ts
 import type { Preset } from '@stacksjs/ts-css/engine'
@@ -337,11 +373,15 @@ export const reactPreset: Preset = {
   },
 }
 
-```## Publishing Presets
+```
+
+## Publishing Presets
 
 ### As NPM Package
 
-Create a shareable preset package:```bash
+Create a shareable preset package:
+
+```bash
 
 # Create package
 
@@ -396,7 +436,11 @@ export default myPreset
     "typescript": "latest"
   }
 }
-```### Usage of Published Preset```bash
+```
+
+### Usage of Published Preset
+
+```bash
 
 bun add @company/ts-css-preset
 
@@ -411,11 +455,15 @@ const config = {
   presets: [myPreset],
 }
 
-```## Preset Composition
+```
+
+## Preset Composition
 
 ### Layered Presets
 
-Build complex configurations by layering presets:```typescript
+Build complex configurations by layering presets:
+
+```typescript
 // Base layer - foundational styles
 const basePreset: Preset = {
   name: 'base',
@@ -442,9 +490,13 @@ const brandPreset: Preset = {
 const config = {
   presets: [basePreset, componentPreset, brandPreset],
 }
-```### Conditional Presets
+```
 
-Apply presets based on environment:```typescript
+### Conditional Presets
+
+Apply presets based on environment:
+
+```typescript
 const isDev = process.env.NODE_ENV === 'development'
 
 const config = {
@@ -455,9 +507,13 @@ const config = {
   ],
 }
 
-```## Advanced Preset Patterns
+```
 
-### Preset with Custom Preflight```typescript
+## Advanced Preset Patterns
+
+### Preset with Custom Preflight
+
+```typescript
 
 import type { Preflight, Preset } from '@stacksjs/ts-css/engine'
 
@@ -483,9 +539,13 @@ export const presetWithPreflight: Preset = {
   name: 'with-preflight',
   preflights: [customPreflight],
 }
-```### Preset Factory
+```
 
-Create presets dynamically:```typescript
+### Preset Factory
+
+Create presets dynamically:
+
+```typescript
 interface BrandConfig {
   primary: string
   secondary: string
@@ -521,30 +581,42 @@ const config = {
   presets: [myBrandPreset],
 }
 
-```## Best Practices
+```
+
+## Best Practices
 
 ### 1. Name Your Presets
 
-Always provide a descriptive name:```typescript
+Always provide a descriptive name:
+
+```typescript
 const preset: Preset = {
   name: 'company-design-system', // ✅ Clear and descriptive
   // ...
 }
-```### 2. Document Your Presets
+```
 
-Include documentation in your preset files:```typescript
+### 2. Document Your Presets
+
+Include documentation in your preset files:
+
+```typescript
 /***Company Design System Preset**Includes:*- Brand colors and typography*- Standard component shortcuts*- Form utilities**@example*import { companyPreset } from '@company/ts-css-preset'**const config = {*presets: [companyPreset],*}*/
 export const companyPreset: Preset = {
   // ...
 }
 
-```### 3. Version Your Presets
+```
+
+### 3. Version Your Presets
 
 Use semantic versioning for published presets:***Major**: Breaking changes to shortcuts or theme***Minor**: New shortcuts or theme additions***Patch**: Bug fixes or improvements
 
 ### 4. Keep Presets Focused
 
-Create multiple focused presets rather than one monolithic preset:```typescript
+Create multiple focused presets rather than one monolithic preset:
+
+```typescript
 import { componentPreset } from './presets/components'
 // ❌ Avoid - everything in one preset
 import { everythingPreset } from './presets/everything'
@@ -552,9 +624,13 @@ import { everythingPreset } from './presets/everything'
 import { themePreset } from './presets/theme'
 
 import { utilityPreset } from './presets/utilities'
-```### 5. Provide Examples
+```
 
-Include usage examples with your preset:```typescript
+### 5. Provide Examples
+
+Include usage examples with your preset:
+
+```typescript
 // presets/example.ts
 export const examplePreset: Preset = {
   name: 'example',
@@ -570,28 +646,68 @@ const exampleConfig = {
 
 // <button class="btn">Click Me</button>
 
-```## Troubleshooting
+```
 
-### Preset Not Applied**Check:**1. Preset is imported correctly:```typescript
+## Troubleshooting
+
+### Preset Not Applied
+
+**Check:**
+
+1. Preset is imported correctly:
+
+```typescript
 
    import { myPreset } from './presets/my-preset'
-   ```2. Preset is added to config:```typescript
+   ```
+
+2. Preset is added to config:
+
+```typescript
    const config = {
      presets: [myPreset], // ✅
    }
-   ```3. Preset has correct structure:```typescript
+   ```
+
+3. Preset has correct structure:
+
+```typescript
    const preset: Preset = {
      name: 'my-preset', // Required
      // ...
    }
-   ```### Preset Order Issues**Problem:**Later presets override earlier ones**Solution:**Order presets from most general to most specific:```typescript
+   ```
+
+### Preset Order Issues
+
+**Problem:**
+
+Later presets override earlier ones
+
+**Solution:**
+
+Order presets from most general to most specific:
+
+```typescript
 const config = {
   presets: [
     generalPreset, // Base configuration
     specificPreset, // More specific overrides
   ],
 }
-```### Type Errors**Problem:**TypeScript errors when creating preset**Solution:**Import and use the`Preset`type:```typescript
+```
+
+### Type Errors
+
+**Problem:**
+
+TypeScript errors when creating preset
+
+**Solution:**
+
+Import and use the `Preset` type:
+
+```typescript
 
 import type { Preset } from '@stacksjs/ts-css/engine'
 

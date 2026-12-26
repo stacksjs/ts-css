@@ -15,19 +15,29 @@ bun add --global @stacksjs/ts-css
 # Local (project-specific)
 
 bun add @stacksjs/ts-css
-```## Commands
+```
 
-### `build`Build CSS from your content files.```bash
+## Commands
+
+### `build` Build CSS from your content files.
+
+```bash
 
 cssx build [options]
 
-```**Options:**- `--output <path>`- Output CSS file path
--`--minify`- Minify CSS output
--`--watch`- Watch for file changes
--`--content <pattern>`- Content file pattern
--`--config <path>`- Path to config file
--`--verbose`- Show detailed output
--`--no-preflight` - Skip preflight CSS**Examples:**```bash
+```
+
+**Options:**
+
+- `--output <path>` - Output CSS file path
+- `--minify` - Minify CSS output
+- `--watch` - Watch for file changes
+- `--content <pattern>` - Content file pattern
+- `--config <path>` - Path to config file
+- `--verbose` - Show detailed output
+- `--no-preflight` - Skip preflight CSS**Examples:**
+
+```bash
 
 # Basic build
 
@@ -56,24 +66,38 @@ cssx build --verbose
 # Build without preflight CSS
 
 cssx build --no-preflight
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 
 🚀 Building CSS...
 ✅ Built 1243 classes in 8.45ms
 📝 Output: ./dist/styles.css
 📦 File size: 24.35 KB
 
-```###`watch`Build and watch for changes (equivalent to`build --watch`).
+```
+
+### `watch` Build and watch for changes (equivalent to `build --watch`).
 
 ```bash
 
 cssx watch [options]
 
-```**Options:**- `--output <path>`- Output CSS file path
--`--minify`- Minify CSS output
--`--content <pattern>`- Content file pattern
--`--config <path>`- Path to config file
--`--verbose` - Show detailed output**Examples:**```bash
+```
+
+**Options:**
+
+- `--output <path>` - Output CSS file path
+- `--minify` - Minify CSS output
+- `--content <pattern>` - Content file pattern
+- `--config <path>` - Path to config file
+- `--verbose` - Show detailed output
+
+**Examples:**
+
+```bash
 
 # Basic watch mode
 
@@ -90,7 +114,11 @@ cssx watch --minify
 # Watch with verbose output
 
 cssx watch --verbose
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 
 🚀 Building CSS...
 ✅ Built 1243 classes in 8.45ms
@@ -103,9 +131,21 @@ cssx watch --verbose
 📝 src/App.tsx changed, rebuilding...
 ✅ Built 1245 classes in 7.23ms
 
-```###`init`Create a`css.config.ts`configuration file.```bash
+```
+
+### `init` Create a `css.config.ts` configuration file.
+
+```bash
 cssx init [options]
-```**Options:**- `--force` - Overwrite existing config file**Examples:**```bash
+```
+
+**Options:**
+
+- `--force` - Overwrite existing config file
+
+**Examples:**
+
+```bash
 
 # Create config
 
@@ -115,7 +155,11 @@ cssx init
 
 cssx init --force
 
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 ✅ Created css.config.ts
 
 Next steps:
@@ -123,7 +167,11 @@ Next steps:
   1. Update the content paths in css.config.ts
   2. Run: cssx build
 
-```**Generated file:**```typescript
+```
+
+**Generated file:**
+
+```typescript
 
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -136,13 +184,25 @@ const config = {
 
 export default config
 
-```###`analyze`Analyze utility class usage and show statistics.```bash
-cssx analyze [options]
-```**Options:**- `--config <path>`- Path to config file
+```
 
--`--verbose`- Show detailed output
--`--json`- Output as JSON
--`--top <n>` - Show top N most used classes (default: 10)**Examples:**```bash
+### `analyze` Analyze utility class usage and show statistics.
+
+```bash
+cssx analyze [options]
+```
+
+**Options:**
+
+- `--config <path>` - Path to config file
+
+- `--verbose` - Show detailed output
+- `--json` - Output as JSON
+- `--top <n>` - Show top N most used classes (default: 10)
+
+**Examples:**
+
+```bash
 
 # Basic analysis
 
@@ -160,7 +220,11 @@ cssx analyze --json
 
 cssx analyze --verbose
 
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 🔍 Analyzing utility classes...
 
 📊 Total classes: 1243
@@ -178,7 +242,9 @@ cssx analyze --verbose
   border               38 classes
   rounded              32 classes
   shadow               28 classes
-```**JSON output**(`--json`):
+```
+
+**JSON output**(`--json`):
 
 ```json
 {
@@ -196,11 +262,23 @@ cssx analyze --verbose
     "justify-between"
   ]
 }
-```###`clean`Remove the output CSS file.```bash
+```
+
+### `clean` Remove the output CSS file.
+
+```bash
 
 cssx clean [options]
 
-```**Options:**- `--config <path>` - Path to config file**Examples:**```bash
+```
+
+**Options:**
+
+- `--config <path>` - Path to config file
+
+**Examples:**
+
+```bash
 
 # Clean output
 
@@ -209,13 +287,29 @@ cssx clean
 # Clean with custom config
 
 cssx clean --config ./custom.config.ts
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 
 ✅ Removed ./dist/styles.css
 
-```###`preflight`Generate only the preflight (reset) CSS.```bash
+```
+
+### `preflight` Generate only the preflight (reset) CSS.
+
+```bash
 cssx preflight [options]
-```**Options:**- `--output <path>`- Output CSS file path (default:`./preflight.css`)**Examples:**```bash
+```
+
+**Options:**
+
+- `--output <path>` - Output CSS file path (default: `./preflight.css`)
+
+**Examples:**
+
+```bash
 
 # Generate preflight CSS
 
@@ -225,11 +319,19 @@ cssx preflight
 
 cssx preflight --output ./reset.css
 
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 ✅ Generated preflight CSS
 📝 Output: ./preflight.css
 📦 File size: 3.21 KB
-```###`version`Show the ts-css version.```bash
+```
+
+### `version` Show the ts-css version.
+
+```bash
 
 cssx version
 
@@ -237,9 +339,17 @@ cssx version
 
 cssx --version
 
-```**Output:**```bash
+```
+
+**Output:**
+
+```bash
 1.0.0
-```###`help`Show help information.```bash
+```
+
+### `help` Show help information.
+
+```bash
 
 cssx --help
 
@@ -247,16 +357,20 @@ cssx --help
 
 cssx [command] --help
 
-```## Global Options
+```
+
+## Global Options
 
 These options work with all commands:
 
--`--config <path>`- Path to custom config file
--`--verbose`- Show detailed output
+- `--config <path>` - Path to custom config file
+- `--verbose` - Show detailed output
 
 ## Configuration Priority
 
-CLI options override configuration file settings:```bash
+CLI options override configuration file settings:
+
+```bash
 
 # Config file specifies: output: './dist/styles.css'
 
@@ -264,7 +378,9 @@ cssx build --output ./public/app.css
 
 # Actual output: ./public/app.css (CLI option wins)
 
-```Priority order (highest to lowest):
+```
+
+Priority order (highest to lowest):
 
 1. CLI options
 2. Config file
@@ -272,7 +388,9 @@ cssx build --output ./public/app.css
 
 ## Using with Package Managers
 
-### Bun (recommended)```bash
+### Bun (recommended)
+
+```bash
 
 # Run locally installed
 
@@ -282,7 +400,11 @@ bunx cssx build
 
 bun run build
 
-```### npm```bash
+```
+
+### npm
+
+```bash
 
 # Run locally installed
 
@@ -291,7 +413,11 @@ npx cssx build
 # Run scripts
 
 npm run build
-```### pnpm```bash
+```
+
+### pnpm
+
+```bash
 
 # Run locally installed
 
@@ -301,7 +427,11 @@ pnpm dlx cssx build
 
 pnpm build
 
-```### Yarn```bash
+```
+
+### Yarn
+
+```bash
 
 # Run locally installed
 
@@ -310,9 +440,11 @@ yarn cssx build
 # Run scripts
 
 yarn build
-```## npm Scripts
+```
 
-Add ts-css commands to your`package.json`:
+## npm Scripts
+
+Add ts-css commands to your `package.json`:
 
 ```json
 {
@@ -325,9 +457,13 @@ Add ts-css commands to your`package.json`:
     "css:clean": "cssx clean"
   }
 }
-```## Continuous Integration
+```
 
-### GitHub Actions```yaml
+## Continuous Integration
+
+### GitHub Actions
+
+```yaml
 
 # .github/workflows/ci.yml
 
@@ -355,7 +491,11 @@ jobs:
 
         run: bun test
 
-```### GitLab CI```yaml
+```
+
+### GitLab CI
+
+```yaml
 
 # .gitlab-ci.yml
 
@@ -371,22 +511,34 @@ build:
 
       - dist/styles.css
 
-```### Vercel```json
+```
+
+### Vercel
+
+```json
 
 {
   "buildCommand": "cssx build --minify && next build",
   "outputDirectory": ".next"
 }
 
-```### Netlify```toml
+```
+
+### Netlify
+
+```toml
 [build]
 command = "cssx build --minify && npm run build"
 publish = "dist"
-```## Advanced Usage
+```
+
+## Advanced Usage
 
 ### Custom Configuration Files
 
-Specify different configs for different environments:```bash
+Specify different configs for different environments:
+
+```bash
 
 # Development
 
@@ -400,9 +552,13 @@ cssx build --config ./css.prod.config.ts --minify
 
 cssx build --config ./css.test.config.ts
 
-```### Programmatic Usage
+```
 
-While the CLI is convenient, you can also use ts-css programmatically:```typescript
+### Programmatic Usage
+
+While the CLI is convenient, you can also use ts-css programmatically:
+
+```typescript
 import { build, buildAndWrite } from '@stacksjs/ts-css/engine'
 
 // Build only (get result)
@@ -420,7 +576,11 @@ await buildAndWrite({
   output: './dist/styles.css',
   minify: true,
 })
-```### Combine Multiple Commands```bash
+```
+
+### Combine Multiple Commands
+
+```bash
 
 # Clean, build, and analyze
 
@@ -431,9 +591,13 @@ cssx clean && cssx build --minify && cssx analyze
 cssx watch &
 npm run dev
 
-```### Environment Variables
+```
 
-Use environment variables for dynamic configuration:```bash
+### Environment Variables
+
+Use environment variables for dynamic configuration:
+
+```bash
 
 # Set environment
 
@@ -456,43 +620,115 @@ const config = {
 
 ## Troubleshooting
 
-### Command Not Found**Problem:**`command not found: cssx`**Solutions:**1. Install globally
+### Command Not Found
+
+**Problem:**`command not found: cssx`
+
+**Solutions:**1. Install globally
 
    ```bash
    bun add --global @stacksjs/ts-css
-   ```2. Or use with package runner:```bash
+   ```
+
+2. Or use with package runner:
+
+```bash
    bunx cssx build
 
 # or
 
    npx cssx build
-   ```3. Or use npm scripts:```json
+   ```
+
+3. Or use npm scripts:
+
+```json
    {
      "scripts": {
        "build": "cssx build"
      }
    }
-   ```### Permission Denied**Problem:**Permission errors when writing files**Solutions:**1. Check output directory permissions:```bash
+   ```
+
+### Permission Denied
+
+**Problem:**
+
+Permission errors when writing files
+
+**Solutions:**
+
+1. Check output directory permissions:
+
+```bash
    ls -la ./dist
-   ```2. Create directory if it doesn't exist:```bash
+   ```
+
+2. Create directory if it doesn't exist:
+
+```bash
    mkdir -p ./dist
-   ```3. Fix permissions:```bash
+   ```
+
+3. Fix permissions:
+
+```bash
    chmod -R u+w ./dist
-   ```### Config Not Loading**Problem:**Custom config not being used**Solutions:**1. Verify config path:```bash
+   ```
+
+### Config Not Loading
+
+**Problem:**
+
+Custom config not being used
+
+**Solutions:**
+
+1. Verify config path:
+
+```bash
    cssx build --config ./css.config.ts --verbose
-   ```2. Check config file syntax:```typescript
+   ```
+
+2. Check config file syntax:
+
+```typescript
    // Must have default export
    export default config
-   ```3. Ensure TypeScript is installed:```bash
+   ```
+
+3. Ensure TypeScript is installed:
+
+```bash
    bun add --dev typescript
-   ```### Build Failures**Problem:**Build fails with errors**Solutions:**1. Run with verbose output:```bash
+   ```
+
+### Build Failures
+
+**Problem:**
+
+Build fails with errors
+
+**Solutions:**
+
+1. Run with verbose output:
+
+```bash
    cssx build --verbose
-   ```2. Check content patterns:```bash
+   ```
+
+2. Check content patterns:
+
+```bash
 
 # Test if files exist
 
    ls -la ./src/**/*.tsx
-   ```3. Validate config:```typescript
+   ```
+
+3. Validate config:
+
+```typescript
    // Use type checking
    import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -504,7 +740,9 @@ const config = {
 
 ## Performance Tips
 
-1.**Use specific content patterns:**```bash
+1. **Use specific content patterns:**
+
+```bash
 
 # ❌ Slow
 
@@ -515,21 +753,27 @@ const config = {
    cssx build --content "./src/**/*.tsx"
    ```
 
-2.**Exclude unnecessary files:**```typescript
+2. **Exclude unnecessary files:**
+
+```typescript
    content: [
      './src/**/*.tsx',
      '!./src/**/*.test.tsx', // Exclude tests
    ]
    ```
 
-3.**Use watch mode in development:**```bash
+3. **Use watch mode in development:**
+
+```bash
 
 # Faster than rebuilding manually
 
    cssx watch
    ```
 
-4.**Enable minify only in production:**```bash
+4. **Enable minify only in production:**
+
+```bash
 
 # Development (fast)
 

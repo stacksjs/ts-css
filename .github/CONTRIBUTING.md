@@ -8,7 +8,9 @@ First off, thank you for taking the time to contribute to the Stacks ecosystem �
 
 ### TypeScript
 
-It's important to note early on that these projects are written with [TypeScript][typescript]. If you're unfamiliar with it (or any strongly typed languages such as Java) then this may feel like a slight roadblock. However, there's never a truly perfect time to start learning it, so ... why not today using well-written codebases as your playground?_Don't be discouraged. You will get by learning TypeScript on-the-fly as you review some of the examples within the codebase. It's easy to get started—the code is, we hope, very approachable (and readable)._### Architecture
+It's important to note early on that these projects are written with [TypeScript][typescript]. If you're unfamiliar with it (or any strongly typed languages such as Java) then this may feel like a slight roadblock. However, there's never a truly perfect time to start learning it, so ... why not today using well-written codebases as your playground?_Don't be discouraged. You will get by learning TypeScript on-the-fly as you review some of the examples within the codebase. It's easy to get started—the code is, we hope, very approachable (and readable)._
+
+### Architecture
 
 An understanding of the framework architecture and design will help if you're looking to contribute long-term, or if you are working on a "more complex" PR. Browse the source and read our documentation to get a better sense of how it is structured. The documentation is very thorough and can be used as your progressive guide as you're learning more about Stacks.
 
@@ -31,9 +33,13 @@ cd stacks
 # Create a branch for your PR, replace {issue-no} with the GitHub issue number
 
 git checkout -b issue-{issue-no}
-```Now it'll help if we keep our`main`branch pointing at the original repository and make
+```
 
-pull requests from the forked branch.```bash
+Now it'll help if we keep our `main` branch pointing at the original repository and make
+
+pull requests from the forked branch.
+
+```bash
 
 # Add the original repository as a "remote" called "upstream"
 
@@ -47,11 +53,18 @@ git fetch upstream
 
 # Run this when we want to update our version of main
 
-git pull```_You may also use GitHub Desktop or any other GUI—if that is your preference._### Buddy Toolkit
+git pull
+```
+
+_You may also use GitHub Desktop or any other GUI—if that is your preference._
+
+### Buddy Toolkit
 
 The following list of commands is one of the most common ways to interact with the Stacks API. Meet Buddy:
 
-```bash
+```
+
+bash
 buddy install # installs all dependencies
 buddy dev # starts one of the dev servers (components, functions, views, desktop or docs)
 buddy build # follow CLI prompts to select which library (or server) to build
@@ -64,9 +77,13 @@ buddy make:function HelloWorld # scaffolds a function
 buddy make:page hello-world # scaffolds a page (https://my-project.test/hello-world)
 
 buddy help
-```<details>
+```
 
-<summary>View the complete Buddy Toolkit</summary>```bash
+<details>
+
+<summary>View the complete Buddy Toolkit</summary>
+
+```bash
 buddy --help # view help menu
 buddy install # installs your dependencies
 buddy fresh # fresh reinstall of all deps
@@ -137,19 +154,24 @@ buddy example
 
 buddy test # runs test suite (unit & e2e)
 buddy test:coverage # runs test coverage
-buddy test:types # runs typecheck```</details>
+buddy test:types # runs typecheck
+```
+
+</details>
 
 ## 🧪 Testing
 
-All the framework tests are stored within the`./.stacks/tests`project folder. When adding or updating functionality, please ensure it is covered through our test suite. Ensure so by running`buddy test`.
+All the framework tests are stored within the `./.stacks/tests` project folder. When adding or updating functionality, please ensure it is covered through our test suite. Ensure so by running `buddy test`.
 
-When working on an individual Stack, tests are stored within the `./tests`project folder & it is recommended to write tests (when useful). Bu
+When working on an individual Stack, tests are stored within the `./tests` project folder & it is recommended to write tests (when useful). Bu
 
 ## ✍️ Commit
 
-Stacks uses [semantic commit messages][semantic-commit-style] to automate package releases. No worries, you may not be aware what this is or how it works—just let Buddy guide you.  Stacks automated the commit process for you, simply run`buddy commit`in your terminal and follow the instructions.
+Stacks uses [semantic commit messages][semantic-commit-style] to automate package releases. No worries, you may not be aware what this is or how it works—just let Buddy guide you.  Stacks automated the commit process for you, simply run `buddy commit` in your terminal and follow the instructions.
 
-For example,```bash
+For example,
+
+```bash
 
 # Add all changes to staging to be committed
 
@@ -163,7 +185,9 @@ buddy commit
 
 git push
 
-```_By following these minor steps, Stacks is able to automatically release new versions & generate relating local & remote changelogs._## 🎉 Pull Request
+```
+
+_By following these minor steps, Stacks is able to automatically release new versions & generate relating local & remote changelogs._## 🎉 Pull Request
 
 When you're all done, head over to the [repository][stacks], and click the big green `Compare & Pull Request` button that should appear after you've pushed changes to your fork.
 

@@ -11,24 +11,36 @@ Instead of writing long lists of utility classes in your HTML:
 <div class="flex items-center justify-between px-4 py-2 bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow">
   Content
 </div>
-```You can compile them into a single class:```html
+```
+
+You can compile them into a single class:
+
+```html
 
 <!-- After: ~20 characters -->
 <div class="tc-2k9d3a">
   Content
 </div>
 
-```## How It Works
+```
+
+## How It Works
 
 ### 1. Mark Classes for Compilation
 
-Add the`:tc:`trigger to mark utility groups for compilation:```html
+Add the `:tc:` trigger to mark utility groups for compilation:
+
+```html
 <div class=":tc: flex items-center justify-between px-4 py-2 bg-white rounded-lg shadow-md">
   Content
 </div>
-```### 2. Build with Compile Class Enabled
+```
 
-Configure the transformer in your config:```typescript
+### 2. Build with Compile Class Enabled
+
+Configure the transformer in your config:
+
+```typescript
 // css.config.ts
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -45,25 +57,38 @@ const config = {
 
 export default config
 
-```### 3. Build Your Project
+```
 
-Run the build command:```bash
+### 3. Build Your Project
+
+Run the build command:
+
+```bash
 cssx build
-```The transformer will:
+```
 
-1.**Scan Files**- Find all classes marked with`:tc:`2.**Generate Names**- Create deterministic hashed class names
-3.**Transform Files**- Replace original classes with compiled names
-4.**Generate CSS**- Output CSS for both compiled and original utilities
+The transformer will:
+
+1. **Scan Files** - Find all classes marked with `:tc:`
+2. **Generate Names** - Create deterministic hashed class names
+3. **Transform Files** - Replace original classes with compiled names
+4. **Generate CSS** - Output CSS for both compiled and original utilities
 
 ### 4. Result
 
-Your HTML is automatically transformed:```html
+Your HTML is automatically transformed:
+
+```html
 <!-- Your source file is updated automatically -->
 <div class="tc-2k9d3a">
   Content
 </div>
 
-```And CSS is generated for the compiled class:```css
+```
+
+And CSS is generated for the compiled class:
+
+```css
 .tc-2k9d3a {
   display: flex;
   align-items: center;
@@ -76,9 +101,13 @@ Your HTML is automatically transformed:```html
   border-radius: 0.5rem;
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
 }
-```## Configuration
+```
 
-### Enable/Disable```typescript
+## Configuration
+
+### Enable/Disable
+
+```typescript
 
 const config = {
   compileClass: {
@@ -86,29 +115,43 @@ const config = {
   },
 } satisfies CssOptions
 
-```### Custom Trigger
+```
 
-Change the trigger string:```typescript
+### Custom Trigger
+
+Change the trigger string:
+
+```typescript
 const config = {
   compileClass: {
     enabled: true,
     trigger: ':compile:', // Use custom trigger
   },
 } satisfies CssOptions
-```Usage:```html
+```
+
+Usage:
+
+```html
 
 <div class=":compile: flex items-center p-4">Content</div>
 
-```### Custom Prefix
+```
 
-Customize the generated class name prefix:```typescript
+### Custom Prefix
+
+Customize the generated class name prefix:
+
+```typescript
 const config = {
   compileClass: {
     enabled: true,
     classPrefix: 'c-', // Use 'c-' prefix instead of 'tc-'
   },
 } satisfies CssOptions
-```Generated classes:`c-abc123`, `c-def456`, etc.
+```
+
+Generated classes: `c-abc123`, `c-def456`, etc.
 
 ### Layer Configuration
 
@@ -125,17 +168,27 @@ const config = {
 
 ## Benefits
 
-### 1. Smaller HTML Files**Before:**```html
+### 1. Smaller HTML Files
+
+**Before:**
+
+```html
 
 <button class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200">
   Click Me
 </button>
 
-```**Character count:**285 characters**After:**```html
+```
+
+**Character count:**285 characters**After:**
+
+```html
 <button class="tc-8k2j9s">
   Click Me
 </button>
-```**Character count:**49 characters**Savings:**~82% reduction
+```
+
+**Character count:**49 characters**Savings:**~82% reduction
 
 ### 2. Better Caching
 
@@ -146,7 +199,9 @@ Compiled class names are deterministic - the same utilities always generate the 
 <div class=":tc: flex items-center p-4">
 <div class=":tc: p-4 flex items-center"> // Order doesn't matter
 <div class=":tc: flex items-center p-4">  // Same hash
-```Benefits:
+```
+
+Benefits:
 
 - Browser cache reuses compiled classes across pages
 - CDN caching is more effective
@@ -154,18 +209,28 @@ Compiled class names are deterministic - the same utilities always generate the 
 
 ### 3. Automatic Deduplication
 
-Identical utility groups share the same compiled class:```html
+Identical utility groups share the same compiled class:
+
+```html
 <!-- These both use tc-abc123 -->
 <div class="tc-abc123">Card 1</div>
 <div class="tc-abc123">Card 2</div>
 
-```Only one CSS rule is generated:```css
+```
+
+Only one CSS rule is generated:
+
+```css
 .tc-abc123 {
   /*utilities*/
 }
-```## Framework Integration
+```
 
-### React / Next.js```tsx
+## Framework Integration
+
+### React / Next.js
+
+```tsx
 
 // Component.tsx
 export function Button({ children }: { children: React.ReactNode }) {
@@ -176,7 +241,11 @@ export function Button({ children }: { children: React.ReactNode }) {
   )
 }
 
-```After build:```tsx
+```
+
+After build:
+
+```tsx
 // Component.tsx (automatically transformed)
 export function Button({ children }: { children: React.ReactNode }) {
   return (
@@ -185,7 +254,11 @@ export function Button({ children }: { children: React.ReactNode }) {
     </button>
   )
 }
-```### Vue```vue
+```
+
+### Vue
+
+```vue
 
 <!-- Button.vue -->
 <template>
@@ -194,14 +267,22 @@ export function Button({ children }: { children: React.ReactNode }) {
   </button>
 </template>
 
-```### Svelte```svelte
+```
+
+### Svelte
+
+```svelte
 <!-- Button.svelte -->
 <button class=":tc: bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded">
   <slot />
 </button>
-```## Build Output
+```
 
-When compile class is enabled, you'll see statistics:```bash
+## Build Output
+
+When compile class is enabled, you'll see statistics:
+
+```bash
 $ cssx build
 
 🚀 Building CSS...
@@ -217,16 +298,24 @@ $ cssx build
   tc-7k3m2p ← bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded
   ...
 
-```## Advanced Usage
+```
+
+## Advanced Usage
 
 ### Conditional Classes
 
-Works with dynamic classes:```tsx
+Works with dynamic classes:
+
+```tsx
 // React
 <div className={`:tc: flex ${isActive ? 'bg-blue-500' : 'bg-gray-500'} p-4`}>
   Content
 </div>
-```**Note:**Only the static parts (`:tc: flex p-4`) will be compiled. Dynamic parts remain as-is.
+```
+
+**Note:**
+
+Only the static parts (`:tc: flex p-4`) will be compiled. Dynamic parts remain as-is.
 
 ### With Shortcuts
 
@@ -243,15 +332,23 @@ const config = {
     enabled: true,
   },
 }
-```Usage:```html
+```
+
+Usage:
+
+```html
 
 <button class=":tc: btn-primary">Click Me</button>
 <!-- Compiles to -->
 <button class="tc-k7m3n2">Click Me</button>
 
-```### Component Libraries
+```
 
-Create a compiled component library:```typescript
+### Component Libraries
+
+Create a compiled component library:
+
+```typescript
 // components/Button.tsx
 export const buttonClasses = {
   primary: ':tc: bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded',
@@ -269,7 +366,9 @@ export const buttonClasses = {
 
 ### 1. Use for Repeated Patterns
 
-✅**Good:**```html
+✅**Good:**
+
+```html
 <!-- Card pattern used multiple times -->
 <div class=":tc: rounded-lg shadow-md p-6 bg-white">Card 1</div>
 <div class=":tc: rounded-lg shadow-md p-6 bg-white">Card 2</div>
@@ -277,21 +376,27 @@ export const buttonClasses = {
 
 ```
 
-❌**Avoid:**```html
+❌**Avoid:**
+
+```html
 <!-- One-off utility combinations -->
 <div class=":tc: mt-4">Unique element</div>
 ```
 
 ### 2. Group Related Utilities
 
-✅**Good:**```html
+✅**Good:**
+
+```html
 <div class=":tc: flex items-center justify-between">
   <span class=":tc: text-lg font-bold text-gray-900">Title</span>
 </div>
 
 ```
 
-❌**Avoid:**```html
+❌**Avoid:**
+
+```html
 <div class=":tc: flex :tc: items-center :tc: justify-between">
   Separate compilations
 </div>
@@ -299,7 +404,9 @@ export const buttonClasses = {
 
 ### 3. Use with Component Classes
 
-✅**Good:**```tsx
+✅**Good:**
+
+```tsx
 // Define component styles once
 function Card({ children }) {
   return (
@@ -313,18 +420,24 @@ function Card({ children }) {
 
 ### 4. Keep Dynamic Values Separate
 
-✅**Good:**```tsx
+✅**Good:**
+
+```tsx
 <div className={`:tc: flex items-center p-4 ${className}`}>
   Static compiled + dynamic
 </div>
 ```
 
-❌**Avoid:**```tsx
+❌**Avoid:**
+
+```tsx
 <div className={`:tc: flex items-center p-4 ${dynamicPadding} ${dynamicBg}`}>
   Too much dynamic content
 </div>
 
-```## Performance Impact
+```
+
+## Performance Impact
 
 ### Build Time
 
@@ -336,7 +449,11 @@ Compile class adds minimal overhead:
 | 1000    | 8ms            | 10ms         | +2ms     |
 | 10000   | 15ms           | 19ms         | +4ms     |
 
-### Runtime Performance**Benefits:**- Smaller HTML = faster parsing
+### Runtime Performance
+
+**Benefits:**
+
+- Smaller HTML = faster parsing
 
 - Fewer class names = faster DOM operations
 - Better gzip compression**Measurements:**- HTML size: ~60% reduction
@@ -345,39 +462,85 @@ Compile class adds minimal overhead:
 
 ## Troubleshooting
 
-### Classes Not Compiling**Check:**1. Transformer is enabled:```typescript
+### Classes Not Compiling
+
+**Check:**
+
+1. Transformer is enabled:
+
+```typescript
 
    compileClass: { enabled: true }
-   ```2. Trigger is correct:```html
+   ```
+
+2. Trigger is correct:
+
+```html
    <div class=":tc: flex items-center">  <!-- ✅ -->
    <div class="cw: flex items-center">   <!-- ❌ Wrong trigger -->
-   ```3. Files are in content patterns:```typescript
+   ```
+
+3. Files are in content patterns:
+
+```typescript
    content: ['./src/**/*.tsx'] // Must match your files
-   ```### Wrong Hash Generated**Cause:**Different utility order generates different hashes.**Solution:**Utilities are automatically sorted before hashing:```html
+   ```
+
+### Wrong Hash Generated
+
+**Cause:**
+
+Different utility order generates different hashes.
+
+**Solution:**
+
+Utilities are automatically sorted before hashing:
+
+```html
 <!-- Both generate the same hash -->
 <div class=":tc: flex items-center p-4">
 <div class=":tc: p-4 flex items-center">
-```### Source Files Not Transformed**Check:**1. Build completed successfully
+```
+
+### Source Files Not Transformed
+
+**Check:**
+
+1. Build completed successfully
 
 2. Files have write permissions
 3. No syntax errors in files
 
 ## Migration Guide
 
-### From Regular Classes```diff
+### From Regular Classes
+
+```diff
 
 - <div class="flex items-center justify-between p-4 bg-white rounded shadow">
 - <div class=":tc: flex items-center justify-between p-4 bg-white rounded shadow">
 
-```Run build:```bash
+```
+
+Run build:
+
+```bash
 cssx build
-```Result:```html
+```
+
+Result:
+
+```html
 
 <div class="tc-abc123">
 
-```### Gradual Adoption
+```
 
-You can mix compiled and regular classes:```html
+### Gradual Adoption
+
+You can mix compiled and regular classes:
+
+```html
 <!-- Compile repeated patterns -->
 <div class=":tc: flex items-center p-4 bg-white rounded">
   <!-- Use regular classes for one-offs -->

@@ -34,7 +34,9 @@ pnpm add -D @stacksjs/ts-css
 
 ```sh [yarn]
 yarn add @stacksjs/ts-css
-```:::
+```
+
+:::
 
 ### Global Installation
 
@@ -45,7 +47,9 @@ bun add --global @stacksjs/ts-css
 
 ```
 
-```sh [npm]
+```
+
+sh [npm]
 
 npm install --global @stacksjs/ts-css
 
@@ -55,13 +59,17 @@ npm i -g @stacksjs/ts-css
 
 ```
 
-```sh [pnpm]
+```
+
+sh [pnpm]
 
 pnpm add --global @stacksjs/ts-css
 
 ```
 
-```sh [yarn]
+```
+
+sh [yarn]
 
 yarn global add @stacksjs/ts-css
 
@@ -69,7 +77,9 @@ yarn global add @stacksjs/ts-css
 
 ## Quick Start
 
-After installation, initialize a new ts-css project:```bash
+After installation, initialize a new ts-css project:
+
+```bash
 
 # Create configuration file
 
@@ -82,9 +92,13 @@ cssx build
 # Or use watch mode for development
 
 cssx watch
-```## Configuration
+```
 
-The`cssx init`command creates a basic`css.config.ts`file:```typescript
+## Configuration
+
+The `cssx init` command creates a basic `css.config.ts` file:
+
+```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
 const config = {
@@ -94,11 +108,15 @@ const config = {
 
 export default config
 
-```Customize this configuration to match your project structure. See the [Configuration Guide](./config.md) for all available options.
+```
+
+Customize this configuration to match your project structure. See the [Configuration Guide](./config.md) for all available options.
 
 ## Framework Integration
 
-### React / Next.js```bash
+### React / Next.js
+
+```bash
 
 # Install ts-css
 
@@ -107,7 +125,9 @@ bun add @stacksjs/ts-css
 # Create config
 
 cssx init
-```Update your`css.config.ts`:
+```
+
+Update your `css.config.ts`:
 
 ```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -123,12 +143,18 @@ const config = {
 } satisfies CssOptions
 
 export default config
-```Import the generated CSS in your app:```typescript
+```
+
+Import the generated CSS in your app:
+
+```typescript
 
 // app/layout.tsx or pages/_app.tsx
 import './styles/styles.css'
 
-```Add build scripts to`package.json`:
+```
+
+Add build scripts to `package.json`:
 
 ```json
 
@@ -139,7 +165,11 @@ import './styles/styles.css'
   }
 }
 
-```### Vue / Nuxt```bash
+```
+
+### Vue / Nuxt
+
+```bash
 
 # Install ts-css
 
@@ -148,7 +178,9 @@ bun add @stacksjs/ts-css
 # Create config
 
 cssx init
-```Update your`css.config.ts`:
+```
+
+Update your `css.config.ts`:
 
 ```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -164,13 +196,21 @@ const config = {
 } satisfies CssOptions
 
 export default config
-```Import in your`app.vue`or main layout:```vue
+```
+
+Import in your `app.vue` or main layout:
+
+```vue
 
 <style>
 @import './assets/css/styles.css';
 </style>
 
-```### Svelte / SvelteKit```bash
+```
+
+### Svelte / SvelteKit
+
+```bash
 
 # Install ts-css
 
@@ -179,7 +219,9 @@ bun add @stacksjs/ts-css
 # Create config
 
 cssx init
-```Update your`css.config.ts`:
+```
+
+Update your `css.config.ts`:
 
 ```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -192,14 +234,22 @@ const config = {
 } satisfies CssOptions
 
 export default config
-```Import in your root layout:```html
+```
+
+Import in your root layout:
+
+```html
 
 <!-- src/routes/+layout.svelte -->
 <script>
   import '/static/styles.css'
 </script>
 
-```### Astro```bash
+```
+
+### Astro
+
+```bash
 
 # Install ts-css
 
@@ -208,7 +258,9 @@ bun add @stacksjs/ts-css
 # Create config
 
 cssx init
-```Update your`css.config.ts`:
+```
+
+Update your `css.config.ts`:
 
 ```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -222,7 +274,11 @@ const config = {
 
 export default config
 
-```Import in your base layout:```astro
+```
+
+Import in your base layout:
+
+```astro
 
 ---
 
@@ -231,7 +287,11 @@ export default config
 import '/styles.css'
 ---
 
-```### Plain HTML```bash
+```
+
+### Plain HTML
+
+```bash
 
 # Install ts-css globally
 
@@ -240,7 +300,9 @@ bun add --global @stacksjs/ts-css
 # Create config
 
 cssx init
-```Update your`css.config.ts`:
+```
+
+Update your `css.config.ts`:
 
 ```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -251,7 +313,11 @@ const config = {
 } satisfies CssOptions
 
 export default config
-```Link the CSS in your HTML:```html
+```
+
+Link the CSS in your HTML:
+
+```html
 
 <!DOCTYPE html>
 <html>
@@ -265,7 +331,9 @@ export default config
 </body>
 </html>
 
-```## Binaries
+```
+
+## Binaries
 
 Pre-built binaries are available for different platforms. Download the binary that matches your platform and architecture:
 
@@ -282,7 +350,9 @@ chmod +x cssx-darwin-arm64
 sudo mv cssx-darwin-arm64 /usr/local/bin/cssx
 ```
 
-```sh [macOS (x64)]
+```
+
+sh [macOS (x64)]
 
 # Download the binary
 
@@ -295,7 +365,9 @@ chmod +x cssx-darwin-x64
 sudo mv cssx-darwin-x64 /usr/local/bin/cssx
 ```
 
-```sh [Linux (arm64)]
+```
+
+sh [Linux (arm64)]
 
 # Download the binary
 
@@ -308,7 +380,9 @@ chmod +x cssx-linux-arm64
 sudo mv cssx-linux-arm64 /usr/local/bin/cssx
 ```
 
-```sh [Linux (x64)]
+```
+
+sh [Linux (x64)]
 
 # Download the binary
 
@@ -321,7 +395,9 @@ chmod +x cssx-linux-x64
 sudo mv cssx-linux-x64 /usr/local/bin/cssx
 ```
 
-```sh [Windows (x64)]
+```
+
+sh [Windows (x64)]
 
 # Download the binary
 
@@ -338,18 +414,26 @@ You can also find ts-css binaries in [GitHub releases](https://github.com/stacks
 
 ## Verify Installation
 
-Verify that ts-css is installed correctly:```bash
+Verify that ts-css is installed correctly:
+
+```bash
 cssx --version
 
-```You should see the installed version number.
+```
+
+You should see the installed version number.
 
 ## Development Workflow
 
 ### Watch Mode
 
-During development, use watch mode to automatically rebuild CSS when files change:```bash
+During development, use watch mode to automatically rebuild CSS when files change:
+
+```bash
 cssx watch
-```This will:
+```
+
+This will:
 
 - Watch all files matching your content patterns
 - Automatically rebuild CSS on changes
@@ -357,10 +441,14 @@ cssx watch
 
 ### Build for Production
 
-When building for production:```bash
+When building for production:
+
+```bash
 cssx build --minify
 
-```Or configure minification in your`css.config.ts`:
+```
+
+Or configure minification in your `css.config.ts`:
 
 ```typescript
 
@@ -370,7 +458,9 @@ const config = {
   minify: process.env.NODE_ENV === 'production',
 } satisfies CssOptions
 
-```## Next Steps
+```
+
+## Next Steps
 
 - [Configuration Guide](./config.md) - Learn about all configuration options
 - [Usage Guide](./usage.md) - Start using utility classes
@@ -381,11 +471,17 @@ const config = {
 
 ### Bun Not Found
 
-If you get a "bun: command not found" error, install Bun:```bash
-curl -fsSL <https://bun.sh/install> | bash
-```### Permission Denied
+If you get a "bun: command not found" error, install Bun:
 
-If you get permission errors when installing globally:```bash
+```bash
+curl -fsSL <https://bun.sh/install> | bash
+```
+
+### Permission Denied
+
+If you get permission errors when installing globally:
+
+```bash
 
 # Use sudo on macOS/Linux
 
@@ -396,27 +492,39 @@ sudo bun add --global @stacksjs/ts-css
 bun add @stacksjs/ts-css
 bunx cssx build
 
-```### TypeScript Errors
+```
+
+### TypeScript Errors
 
 If you encounter TypeScript errors in your config file:
 
-1. Ensure you have TypeScript installed:```bash
+1. Ensure you have TypeScript installed:
+
+```bash
 
    bun add --dev typescript
-   ```2. Use the`satisfies`keyword for type checking:```typescript
+   ```
+
+2. Use the `satisfies` keyword for type checking:
+
+```typescript
    import type { CssOptions } from '@stacksjs/ts-css/engine'
 
    const config = {
      content: ['./src/**/*.tsx'],
      output: './dist/styles.css',
    } satisfies CssOptions
-   ```### Build Errors
+   ```
+
+### Build Errors
 
 If the build fails:
 
 1. Check that your content patterns are correct
 2. Ensure the output directory exists or can be created
-3. Run with`--verbose`for detailed error information:```bash
+3. Run with `--verbose` for detailed error information:
+
+```bash
 
    cssx build --verbose
    ```

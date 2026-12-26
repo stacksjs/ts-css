@@ -1,6 +1,6 @@
 # Configuration
 
-ts-css is configured using a `css.config.ts`(or`css.config.js`) file in your project root. The configuration file is automatically loaded when running any ts-css command.
+ts-css is configured using a `css.config.ts` (or `css.config.js`) file in your project root. The configuration file is automatically loaded when running any ts-css command.
 
 ## Quick Start
 
@@ -8,7 +8,11 @@ Create a configuration file using the init command:
 
 ```bash
 cssx init
-```This creates a basic`css.config.ts`file:```typescript
+```
+
+This creates a basic `css.config.ts` file:
+
+```typescript
 
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -25,9 +29,11 @@ export default config
 
 ### content
 
--**Type:**`string[]`
--**Required:**Yes
--**Default:**`[]`Glob patterns to scan for utility classes. Supports all file types including HTML, JavaScript, TypeScript, JSX, and TSX.```typescript
+- **Type:**`string[]`
+- **Required:**Yes
+- **Default:**`[]` Glob patterns to scan for utility classes. Supports all file types including HTML, JavaScript, TypeScript, JSX, and TSX.
+
+```typescript
 const config = {
   content: [
     './src/**/*.{html,js,ts,jsx,tsx}',
@@ -35,16 +41,22 @@ const config = {
     './pages/**/*.svelte',
   ],
 } satisfies CssOptions
-```**Tips:**- Use specific patterns to improve scan performance
+```
+
+**Tips:**
+
+- Use specific patterns to improve scan performance
 
 - Exclude `node_modules` and build directories
 - Include all file types where you use utility classes
 
 ### output
 
--**Type:**`string`
--**Required:**Yes
--**Default:**`'./styles.css'`Path to the output CSS file.```typescript
+- **Type:**`string`
+- **Required:**Yes
+- **Default:**`'./styles.css'` Path to the output CSS file.
+
+```typescript
 const config = {
   output: './dist/styles/styles.css',
 } satisfies CssOptions
@@ -53,10 +65,12 @@ const config = {
 
 ### theme
 
--**Type:**`object`-**Required:**No
--**Default:**Default Tailwind-compatible theme
+- **Type:**`object`-**Required:**No
+- **Default:**Default Tailwind-compatible theme
 
-Customize colors, spacing, fonts, and other design tokens.```typescript
+Customize colors, spacing, fonts, and other design tokens.
+
+```typescript
 const config = {
   theme: {
     colors: {
@@ -106,9 +120,11 @@ const config = {
 
 ### preflight
 
--**Type:**`boolean`
--**Required:**No
--**Default:**`true`Include CSS reset/normalize styles (similar to Tailwind's preflight).```typescript
+- **Type:**`boolean`
+- **Required:**No
+- **Default:**`true` Include CSS reset/normalize styles (similar to Tailwind's preflight).
+
+```typescript
 const config = {
   preflight: true, // Include reset styles
 } satisfies CssOptions
@@ -144,9 +160,11 @@ shorthands of your own cannot remove either. `appearance-none` (draw your own),
 
 ### minify
 
--**Type:**`boolean`
--**Required:**No
--**Default:**`false`Minify the output CSS for production.```typescript
+- **Type:**`boolean`
+- **Required:**No
+- **Default:**`false` Minify the output CSS for production.
+
+```typescript
 const config = {
   minify: true, // Enable minification
 } satisfies CssOptions
@@ -160,9 +178,11 @@ When enabled, the output CSS is minified by removing:
 
 ### compileClass
 
--**Type:**`object`
--**Required:**No
--**Default:**`{ enabled: false }`Configure the compile class transformer to optimize HTML by compiling groups of utilities into single class names.```typescript
+- **Type:**`object`
+- **Required:**No
+- **Default:**`{ enabled: false }` Configure the compile class transformer to optimize HTML by compiling groups of utilities into single class names.
+
+```typescript
 const config = {
   compileClass: {
     enabled: true, // Enable the transformer
@@ -172,10 +192,16 @@ const config = {
   },
 } satisfies CssOptions
 
-```**Options:**-**enabled**- Enable or disable the transformer
--**trigger**- String to mark classes for compilation (e.g., `:tc:`)
--**classPrefix**- Prefix for generated class names (e.g., `tc-`)
--**layer**- CSS layer name for future CSS layers support**Usage:**```html
+```
+
+**Options:**-**enabled**- Enable or disable the transformer
+- **trigger** - String to mark classes for compilation (e.g., `:tc:`)
+- **classPrefix** - Prefix for generated class names (e.g., `tc-`)
+- **layer** - CSS layer name for future CSS layers support
+
+**Usage:**
+
+```html
 <!-- Before compilation -->
 <div class=":tc: flex items-center justify-between px-4 py-2">
   Content
@@ -191,9 +217,11 @@ See [Compile Class Documentation](./features/compile-class.md) for more details.
 
 ### shortcuts
 
--**Type:**`object`
--**Required:**No
--**Default:**`{}`Define reusable utility combinations as shortcuts.```typescript
+- **Type:**`object`
+- **Required:**No
+- **Default:**`{}` Define reusable utility combinations as shortcuts.
+
+```typescript
 const config = {
   shortcuts: {
     'btn': 'px-4 py-2 rounded font-semibold',
@@ -204,7 +232,11 @@ const config = {
   },
 } satisfies CssOptions
 
-```**Usage:**```html
+```
+
+**Usage:**
+
+```html
 <button class="btn-primary">Click Me</button>
 <div class="card">Card content</div>
 <input class="input" type="text" />
@@ -212,9 +244,11 @@ const config = {
 
 ### rules
 
--**Type:**`object`
--**Required:**No
--**Default:**`{}`Add custom utility rules.```typescript
+- **Type:**`object`
+- **Required:**No
+- **Default:**`{}` Add custom utility rules.
+
+```typescript
 const config = {
   rules: {
     // Static rule
@@ -228,7 +262,11 @@ const config = {
   },
 } satisfies CssOptions
 
-```**Example:**```typescript
+```
+
+**Example:**
+
+```typescript
 const config = {
   rules: {
     // Add custom gradient utility
@@ -245,9 +283,11 @@ const config = {
 
 ### presets
 
--**Type:**`array`
--**Required:**No
--**Default:**`[]`Extend configuration with shareable presets.```typescript
+- **Type:**`array`
+- **Required:**No
+- **Default:**`[]` Extend configuration with shareable presets.
+
+```typescript
 import { myCustomPreset } from './presets/custom'
 
 const config = {
@@ -256,7 +296,11 @@ const config = {
   ],
 } satisfies CssOptions
 
-```**Creating a Preset:**```typescript
+```
+
+**Creating a Preset:**
+
+```typescript
 // presets/custom.ts
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -270,7 +314,11 @@ export const myCustomPreset: Partial<CssConfig> = {
     btn: 'px-4 py-2 rounded',
   },
 }
-```## Complete Configuration Example```typescript
+```
+
+## Complete Configuration Example
+
+```typescript
 
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -323,9 +371,13 @@ const config = {
 
 export default config
 
-```## Environment-Specific Configuration
+```
 
-You can create different configurations for different environments:```typescript
+## Environment-Specific Configuration
+
+You can create different configurations for different environments:
+
+```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
 const isDev = process.env.NODE_ENV === 'development'
@@ -344,9 +396,13 @@ const config = {
 } satisfies CssOptions
 
 export default config
-```## TypeScript Support
+```
 
-ts-css provides full TypeScript support with type checking and autocomplete:```typescript
+## TypeScript Support
+
+ts-css provides full TypeScript support with type checking and autocomplete:
+
+```typescript
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
 // Use satisfies for type checking while preserving literal types
@@ -357,15 +413,23 @@ const config = {
 
 export default config
 
-```## Configuration Loading
+```
+
+## Configuration Loading
 
 ts-css automatically searches for configuration files in this order:
 
-1.`css.config.ts`2.`css.config.js`3.`css.config.mjs`You can also specify a custom config path:```bash
-cssx build --config ./config/custom.config.ts
-```## Configuration Override
+1. `css.config.ts` 2.`css.config.js` 3.`css.config.mjs` You can also specify a custom config path:
 
-CLI options override configuration file settings:```bash
+```bash
+cssx build --config ./config/custom.config.ts
+```
+
+## Configuration Override
+
+CLI options override configuration file settings:
+
+```bash
 
 # Override output path
 
@@ -375,14 +439,16 @@ cssx build --output ./dist/custom.css
 
 cssx build --content "./src/**/*.tsx"
 
-```## Best Practices
+```
 
-1.**Use TypeScript**- Enable type checking with`satisfies CssOptions`
-2.**Specific Content Patterns**- Use precise glob patterns for better performance
-3.**Environment Variables**- Use environment variables for environment-specific settings
-4.**Organize Presets**- Extract common configurations into reusable presets
-5.**Version Control**- Commit your configuration file to version control
-6.**Comment Complex Rules**- Add comments to explain custom rules and utilities
+## Best Practices
+
+1. **Use TypeScript** - Enable type checking with `satisfies CssOptions`
+2. **Specific Content Patterns** - Use precise glob patterns for better performance
+3. **Environment Variables** - Use environment variables for environment-specific settings
+4. **Organize Presets** - Extract common configurations into reusable presets
+5. **Version Control** - Commit your configuration file to version control
+6. **Comment Complex Rules** - Add comments to explain custom rules and utilities
 
 ## Related
 

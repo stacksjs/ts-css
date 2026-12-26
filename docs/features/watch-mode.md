@@ -19,19 +19,23 @@ cssx watch
 # Or using build with --watch flag
 
 cssx build --watch
-```## How It Works
+```
+
+## How It Works
 
 When you start watch mode, ts-css:
 
-1.**Performs Initial Build**- Generates CSS from your current files
-2.**Watches Content Directories**- Monitors all directories matching your content patterns
-3.**Detects Changes**- Listens for file modifications, additions, and deletions
-4.**Rebuilds Automatically**- Regenerates CSS when changes are detected
-5.**Shows Statistics**- Displays build time and class count after each rebuild
+1. **Performs Initial Build** - Generates CSS from your current files
+2. **Watches Content Directories** - Monitors all directories matching your content patterns
+3. **Detects Changes** - Listens for file modifications, additions, and deletions
+4. **Rebuilds Automatically** - Regenerates CSS when changes are detected
+5. **Shows Statistics** - Displays build time and class count after each rebuild
 
 ## Configuration
 
-Watch mode uses the content patterns from your configuration file:```typescript
+Watch mode uses the content patterns from your configuration file:
+
+```typescript
 // css.config.ts
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
@@ -46,34 +50,44 @@ const config = {
 
 export default config
 
-```## File Types
+```
+
+## File Types
 
 Watch mode monitors these file extensions by default:
 
--`.html`- HTML files
--`.js`- JavaScript files
--`.ts`- TypeScript files
--`.jsx`- React JSX files
--`.tsx`- React TypeScript files
--`.stx`- Stacks template files
--`.vue`- Vue single-file components
--`.svelte`- Svelte components
+- `.html` - HTML files
+- `.js` - JavaScript files
+- `.ts` - TypeScript files
+- `.jsx` - React JSX files
+- `.tsx` - React TypeScript files
+- `.stx` - Stacks template files
+- `.vue` - Vue single-file components
+- `.svelte` - Svelte components
 
 ## Features
 
 ### Fast Rebuilds
 
-ts-css's watch mode is optimized for speed:```bash
+ts-css's watch mode is optimized for speed:
+
+```bash
 📝 src/App.tsx changed, rebuilding...
 ✅ Built 1243 classes in 8.45ms
-```Typical rebuild times are under 10ms for most projects.
+```
+
+Typical rebuild times are under 10ms for most projects.
 
 ### Verbose Output
 
-Use`--verbose`to see detailed information during watch mode:```bash
+Use `--verbose` to see detailed information during watch mode:
+
+```bash
 cssx watch --verbose
 
-```This shows:
+```
+
+This shows:
 
 - File paths being watched
 - Content patterns being used
@@ -82,7 +96,9 @@ cssx watch --verbose
 
 ### Multiple Directories
 
-Watch mode automatically monitors all directories specified in your content patterns:```typescript
+Watch mode automatically monitors all directories specified in your content patterns:
+
+```typescript
 const config = {
   content: [
     './src/**/*.tsx', // Watches: ./src
@@ -90,9 +106,13 @@ const config = {
     './components/**/*.tsx', // Watches: ./components
   ],
 } satisfies CssOptions
-```## CLI Options
+```
 
-Customize watch mode behavior with CLI options:```bash
+## CLI Options
+
+Customize watch mode behavior with CLI options:
+
+```bash
 
 # Basic watch
 
@@ -120,19 +140,27 @@ cssx watch --config ./custom.config.ts
 
 ### Recommended Setup
 
-1.**Terminal 1: Watch Mode**```bash
+1. **Terminal 1: Watch Mode**
+
+```bash
    cssx watch
    ```
 
-2.**Terminal 2: Dev Server**```bash
+2. **Terminal 2: Dev Server**
+
+```bash
    npm run dev
 
 # or
 
    bun dev
-   ```### Package.json Scripts
+   ```
 
-Add watch mode to your npm scripts:```json
+### Package.json Scripts
+
+Add watch mode to your npm scripts:
+
+```json
 {
   "scripts": {
     "dev": "cssx watch & vite dev",
@@ -141,9 +169,13 @@ Add watch mode to your npm scripts:```json
     "build": "cssx build --minify && vite build"
   }
 }
-```### Parallel Development
+```
 
-Run watch mode alongside your development server:```bash
+### Parallel Development
+
+Run watch mode alongside your development server:
+
+```bash
 
 # Using npm-run-all
 
@@ -171,7 +203,9 @@ Watch mode is highly performant thanks to Bun:
 
 ### Optimization Tips
 
-1.**Use Specific Patterns**```typescript
+1. **Use Specific Patterns**
+
+```typescript
    // ❌ Too broad
    content: ['./**/*.tsx']
 
@@ -179,7 +213,9 @@ Watch mode is highly performant thanks to Bun:
    content: ['./src/**/*.tsx', './components/**/*.tsx']
    ```
 
-2.**Exclude Unnecessary Directories**```typescript
+2. **Exclude Unnecessary Directories**
+
+```typescript
    // Use negative patterns if needed
    content: [
      './src/**/*.tsx',
@@ -188,24 +224,46 @@ Watch mode is highly performant thanks to Bun:
    ]
    ```
 
-3.**Avoid Watching Build Directories**```typescript
+3. **Avoid Watching Build Directories**
+
+```typescript
    // ❌ Don't watch output directories
    content: ['./dist/**/*.tsx'] // Bad!
 
    // ✅ Only watch source directories
    content: ['./src/**/*.tsx']
-   ```## Troubleshooting
+   ```
 
-### Watch Not Detecting Changes**Problem:**Files change but CSS doesn't rebuild**Solutions:**1. Check your content patterns:```bash
+## Troubleshooting
+
+### Watch Not Detecting Changes
+
+**Problem:**
+
+Files change but CSS doesn't rebuild
+
+**Solutions:**
+
+1. Check your content patterns:
+
+```bash
 
    cssx watch --verbose
-   ```Look for the "👀 Watching:" output to see what's being monitored.
+   ```
 
-2. Ensure file extensions are supported:```typescript
+Look for the "👀 Watching:" output to see what's being monitored.
+
+2. Ensure file extensions are supported:
+
+```typescript
 
    // Add all file types you're using
    content: ['./src/**/*.{html,js,ts,jsx,tsx,vue,svelte}']
-   ```3. Verify the file is within watched directories:```bash
+   ```
+
+3. Verify the file is within watched directories:
+
+```bash
 
 # The file must match your content patterns
 
@@ -213,22 +271,46 @@ Watch mode is highly performant thanks to Bun:
 
 # ./lib/Button.tsx ❌ doesn't match ./src/**/*.tsx
 
-   ```### High CPU Usage**Problem:**Watch mode uses too much CPU**Solutions:**1. Use more specific content patterns
+   ```
+
+### High CPU Usage
+
+**Problem:**
+
+Watch mode uses too much CPU**Solutions:**1. Use more specific content patterns
 
 2. Exclude unnecessary directories
 3. Reduce the number of files being watched
 
-### Permission Errors**Problem:**Watch mode fails with permission errors**Solutions:**1. Check directory permissions:```bash
+### Permission Errors
+
+**Problem:**
+
+Watch mode fails with permission errors
+
+**Solutions:**
+
+1. Check directory permissions:
+
+```bash
 
    ls -la ./src
-   ```2. Run with appropriate permissions:```bash
+   ```
+
+2. Run with appropriate permissions:
+
+```bash
 
 # On macOS/Linux
 
    chmod -R u+rw ./src
-   ```## Integration with Build Tools
+   ```
 
-### Vite```typescript
+## Integration with Build Tools
+
+### Vite
+
+```typescript
 
 // vite.config.ts
 import { defineConfig } from 'vite'
@@ -242,7 +324,11 @@ export default defineConfig({
     }
   }
 })
-```### Next.js```json
+```
+
+### Next.js
+
+```json
 
 {
   "scripts": {
@@ -251,7 +337,11 @@ export default defineConfig({
   }
 }
 
-```### Webpack```javascript
+```
+
+### Webpack
+
+```javascript
 // webpack.config.js
 module.exports = {
   // Webpack config
@@ -263,12 +353,14 @@ module.exports = {
 
 ## Best Practices
 
-1.**Always Use Watch Mode in Development**- Provides instant feedback
+1. **Always Use Watch Mode in Development** - Provides instant feedback
 
    - Catches missing utilities immediately
    - Shows real-time class usage
 
-2.**Use Build Mode in Production**```bash
+2. **Use Build Mode in Production**
+
+```bash
 
 # Development
 
@@ -279,12 +371,12 @@ module.exports = {
    cssx build --minify
    ```
 
-3.**Combine with Hot Module Replacement (HMR)**- Let your dev server handle HMR
+3. **Combine with Hot Module Replacement (HMR)** - Let your dev server handle HMR
 
    - Let ts-css handle CSS generation
    - Both work seamlessly together
 
-4.**Monitor Watch Output**- Check for errors during rebuilds
+4. **Monitor Watch Output** - Check for errors during rebuilds
 
    - Verify class counts make sense
    - Watch for performance issues

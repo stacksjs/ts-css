@@ -20,7 +20,11 @@ bun add @stacksjs/ts-css
 # Initialize ts-css
 
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 import type { CssOptions } from '@stacksjs/ts-css/engine'
@@ -33,10 +37,18 @@ const config = {
 
 export default config
 
-```**Import CSS:**```tsx
+```
+
+**Import CSS:**
+
+```tsx
 // src/index.tsx or src/App.tsx
 import './styles.css'
-```**Package.json scripts:**```json
+```
+
+**Package.json scripts:**
+
+```json
 
 {
   "scripts": {
@@ -48,7 +60,11 @@ import './styles.css'
   }
 }
 
-```**Example component:**```tsx
+```
+
+**Example component:**
+
+```tsx
 // src/components/Button.tsx
 interface ButtonProps {
   variant?: 'primary' | 'secondary'
@@ -80,7 +96,11 @@ export function Button({
     </button>
   )
 }
-```### Vite + React```bash
+```
+
+### Vite + React
+
+```bash
 
 # Create Vite app
 
@@ -93,14 +113,22 @@ bun install
 bun add @stacksjs/ts-css
 bunx cssx init
 
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 // css.config.ts
 const config = {
   content: ['./src/**/*.{js,jsx,ts,tsx}', './index.html'],
   output: './src/styles.css',
   watch: true,
 }
-```**Concurrent development:**```json
+```
+
+**Concurrent development:**
+
+```json
 
 {
   "scripts": {
@@ -109,7 +137,11 @@ const config = {
   }
 }
 
-```### Next.js```bash
+```
+
+### Next.js
+
+```bash
 
 # Create Next.js app
 
@@ -120,7 +152,11 @@ cd my-app
 
 bun add @stacksjs/ts-css
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 const config = {
@@ -133,7 +169,11 @@ const config = {
   minify: process.env.NODE_ENV === 'production',
 }
 
-```**Import in layout:**```tsx
+```
+
+**Import in layout:**
+
+```tsx
 // app/layout.tsx
 import '../styles/styles.css'
 
@@ -148,7 +188,11 @@ export default function RootLayout({
     </html>
   )
 }
-```**Development script:**```json
+```
+
+**Development script:**
+
+```json
 
 {
   "scripts": {
@@ -158,7 +202,11 @@ export default function RootLayout({
   }
 }
 
-```**Example Next.js component:**```tsx
+```
+
+**Example Next.js component:**
+
+```tsx
 // components/Card.tsx
 interface CardProps {
   title: string
@@ -179,9 +227,13 @@ export function Card({ title, description, image }: CardProps) {
     </div>
   )
 }
-```## Vue
+```
 
-### Vue 3 + Vite```bash
+## Vue
+
+### Vue 3 + Vite
+
+```bash
 
 # Create Vue app
 
@@ -194,13 +246,21 @@ bun install
 bun add @stacksjs/ts-css
 bunx cssx init
 
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 // css.config.ts
 const config = {
   content: ['./src/**/*.{vue,js,ts,jsx,tsx}', './index.html'],
   output: './src/styles.css',
 }
-```**Import CSS:**```typescript
+```
+
+**Import CSS:**
+
+```typescript
 
 // src/main.ts
 import { createApp } from 'vue'
@@ -209,7 +269,11 @@ import './styles.css'
 
 createApp(App).mount('#app')
 
-```**Example component:**```vue
+```
+
+**Example component:**
+
+```vue
 <!-- src/components/Button.vue -->
 <script setup lang="ts">
 interface Props {
@@ -244,7 +308,11 @@ const sizeClasses = {
     <slot />
   </button>
 </template>
-```**Development:**```json
+```
+
+**Development:**
+
+```json
 
 {
   "scripts": {
@@ -253,7 +321,11 @@ const sizeClasses = {
   }
 }
 
-```### Nuxt 3```bash
+```
+
+### Nuxt 3
+
+```bash
 
 # Create Nuxt app
 
@@ -265,7 +337,11 @@ bun install
 
 bun add @stacksjs/ts-css
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 const config = {
@@ -279,13 +355,21 @@ const config = {
   output: './assets/css/styles.css',
 }
 
-```**Import in Nuxt config:**```typescript
+```
+
+**Import in Nuxt config:**
+
+```typescript
 // nuxt.config.ts
 export default defineNuxtConfig({
   css: ['~/assets/css/styles.css'],
   devtools: { enabled: true },
 })
-```**Development:**```json
+```
+
+**Development:**
+
+```json
 
 {
   "scripts": {
@@ -295,9 +379,13 @@ export default defineNuxtConfig({
   }
 }
 
-```## Svelte
+```
 
-### SvelteKit```bash
+## Svelte
+
+### SvelteKit
+
+```bash
 
 # Create SvelteKit app
 
@@ -309,7 +397,11 @@ bun install
 
 bun add @stacksjs/ts-css
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 const config = {
@@ -317,14 +409,22 @@ const config = {
   output: './src/styles.css',
 }
 
-```**Import CSS:**```svelte
+```
+
+**Import CSS:**
+
+```svelte
 <!-- src/routes/+layout.svelte -->
 <script>
   import '../styles.css'
 </script>
 
 <slot />
-```**Example component:**```svelte
+```
+
+**Example component:**
+
+```svelte
 
 <!-- src/lib/components/Card.svelte -->
 <script lang="ts">
@@ -344,14 +444,22 @@ const config = {
   <slot />
 </div>
 
-```**Development:**```json
+```
+
+**Development:**
+
+```json
 {
   "scripts": {
     "dev": "cssx watch & vite dev",
     "build": "cssx build --minify && vite build"
   }
 }
-```### Svelte + Vite```bash
+```
+
+### Svelte + Vite
+
+```bash
 
 # Create Svelte app
 
@@ -361,13 +469,21 @@ bun install
 bun add @stacksjs/ts-css
 bunx cssx init
 
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 // css.config.ts
 const config = {
   content: ['./src/**/*.{html,js,svelte,ts}', './index.html'],
   output: './src/styles.css',
 }
-```## Astro```bash
+```
+
+## Astro
+
+```bash
 
 # Create Astro app
 
@@ -380,14 +496,22 @@ bun install
 bun add @stacksjs/ts-css
 bunx cssx init
 
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 // css.config.ts
 const config = {
   content: ['./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}'],
   output: './src/styles.css',
 }
 
-```**Import CSS:**```astro
+```
+
+**Import CSS:**
+
+```astro
 
 ---
 
@@ -407,7 +531,11 @@ import '../styles.css'
   </body>
 </html>
 
-```**Example component:**```astro
+```
+
+**Example component:**
+
+```astro
 ---
 
 // src/components/Hero.astro
@@ -425,7 +553,11 @@ const { title, subtitle } = Astro.props
     <p class="text-xl text-white opacity-90">{subtitle}</p>
   </div>
 </section>
-```**Development:**```json
+```
+
+**Development:**
+
+```json
 
 {
   "scripts": {
@@ -434,7 +566,11 @@ const { title, subtitle } = Astro.props
   }
 }
 
-```## Solid.js```bash
+```
+
+## Solid.js
+
+```bash
 
 # Create Solid app
 
@@ -446,7 +582,11 @@ bun install
 
 bun add @stacksjs/ts-css
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 const config = {
@@ -454,14 +594,22 @@ const config = {
   output: './src/styles.css',
 }
 
-```**Import CSS:**```tsx
+```
+
+**Import CSS:**
+
+```tsx
 // src/index.tsx
 import { render } from 'solid-js/web'
 import App from './App'
 import './styles.css'
 
 render(() => <App />, document.getElementById('root')!)
-```## Qwik```bash
+```
+
+## Qwik
+
+```bash
 
 # Create Qwik app
 
@@ -474,26 +622,42 @@ bun install
 bun add @stacksjs/ts-css
 bunx cssx init
 
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 // css.config.ts
 const config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   output: './src/styles.css',
 }
-```**Import in root:**```tsx
+```
+
+**Import in root:**
+
+```tsx
 
 // src/root.tsx
 import './styles.css'
 
-```## Static Site Generators
+```
 
-### 11ty (Eleventy)```bash
+## Static Site Generators
+
+### 11ty (Eleventy)
+
+```bash
 
 # Install ts-css
 
 bun add @stacksjs/ts-css
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 const config = {
@@ -501,7 +665,11 @@ const config = {
   output: './_site/css/styles.css',
 }
 
-```**Template:**```html
+```
+
+**Template:**
+
+```html
 <!-- src/_includes/layout.njk -->
 <!DOCTYPE html>
 <html>
@@ -512,7 +680,11 @@ const config = {
     {{ content | safe }}
   </body>
 </html>
-```**Build script:**```json
+```
+
+**Build script:**
+
+```json
 
 {
   "scripts": {
@@ -521,13 +693,21 @@ const config = {
   }
 }
 
-```### Hugo```bash
+```
+
+### Hugo
+
+```bash
 
 # In your Hugo project
 
 bun add @stacksjs/ts-css
 bunx cssx init
-```**Configuration:**```typescript
+```
+
+**Configuration:**
+
+```typescript
 
 // css.config.ts
 const config = {
@@ -538,7 +718,11 @@ const config = {
   output: './static/css/styles.css',
 }
 
-```**Template:**```html
+```
+
+**Template:**
+
+```html
 <!-- layouts/_default/baseof.html -->
 <!DOCTYPE html>
 <html>
@@ -549,9 +733,13 @@ const config = {
     {{ block "main" . }}{{ end }}
   </body>
 </html>
-```## Build Tool Integration
+```
 
-### Webpack```javascript
+## Build Tool Integration
+
+### Webpack
+
+```javascript
 
 // webpack.config.js
 const { spawn } = require('node:child_process')
@@ -570,7 +758,11 @@ module.exports = {
   ]
 }
 
-```### Rollup```javascript
+```
+
+### Rollup
+
+```javascript
 // rollup.config.js
 import { spawn } from 'node:child_process'
 
@@ -589,7 +781,11 @@ function tsCss() {
 export default {
   plugins: [tsCss()],
 }
-```### esbuild```javascript
+```
+
+### esbuild
+
+```javascript
 
 import { spawn } from 'node:child_process'
 // build.js
@@ -608,36 +804,52 @@ await esbuild.build({
   outfile: 'dist/bundle.js',
 })
 
-```## Best Practices
+```
+
+## Best Practices
 
 ### 1. Watch Mode in Development
 
-Run ts-css in watch mode during development:```json
+Run ts-css in watch mode during development:
+
+```json
 {
   "scripts": {
     "dev": "cssx watch & vite dev"
   }
 }
-```### 2. Build CSS Before Production
+```
 
-Always build CSS before your framework build:```json
+### 2. Build CSS Before Production
+
+Always build CSS before your framework build:
+
+```json
 {
   "scripts": {
     "build": "cssx build --minify && vite build"
   }
 }
 
-```### 3. Gitignore Generated CSS```gitignore
+```
+
+### 3. Gitignore Generated CSS
+
+```gitignore
 
 # .gitignore
 
 /src/styles.css
 /dist/styles.css
-```Regenerate CSS during build instead of committing it.
+```
+
+Regenerate CSS during build instead of committing it.
 
 ### 4. Content Paths
 
-Include all files that contain utility classes:```typescript
+Include all files that contain utility classes:
+
+```typescript
 const config = {
   content: [
     './src/**/*.{js,jsx,ts,tsx,vue,svelte}',
@@ -646,15 +858,23 @@ const config = {
   ],
 }
 
-```### 5. Component Libraries
+```
 
-For shared component libraries:```typescript
+### 5. Component Libraries
+
+For shared component libraries:
+
+```typescript
 // css.config.ts in component library
 const config = {
   content: ['./src/**/*.{js,jsx,ts,tsx}'],
   output: './dist/styles.css',
 }
-```Publish both components and CSS:```json
+```
+
+Publish both components and CSS:
+
+```json
 
 {
   "files": ["dist"],
@@ -664,11 +884,13 @@ const config = {
   }
 }
 
-```## Framework-Specific Tips
+```
+
+## Framework-Specific Tips
 
 ### React
 
-Use class composition utilities like`clsx`or`classnames`:
+Use class composition utilities like `clsx` or `classnames`:
 
 ```tsx
 
@@ -687,9 +909,13 @@ function Button({ primary, large, className }) {
   )
 }
 
-```### Vue
+```
 
-Use computed properties for dynamic classes:```vue
+### Vue
+
+Use computed properties for dynamic classes:
+
+```vue
 <script setup>
 import { computed } from 'vue'
 
@@ -707,9 +933,13 @@ const classes = computed(() => [
     <slot />
   </button>
 </template>
-```### Svelte
+```
 
-Use class directives:```svelte
+### Svelte
+
+Use class directives:
+
+```svelte
 <script>
   export let primary = false
   export let large = false
@@ -726,16 +956,40 @@ Use class directives:```svelte
   <slot />
 </button>
 
-```## Troubleshooting
+```
 
-### CSS Not Updating**Solution:**Ensure watch mode is running:```bash
+## Troubleshooting
+
+### CSS Not Updating
+
+**Solution:**
+
+Ensure watch mode is running:
+
+```bash
 
 cssx watch
-```### Classes Not Found**Solution:**Check content paths include all files:```typescript
+```
+
+### Classes Not Found
+
+**Solution:**
+
+Check content paths include all files:
+
+```typescript
 
 content: ['./src/**/*.{js,jsx,ts,tsx}']
 
-```### Build Failing in CI**Solution:**Run ts-css build before framework build:```yaml
+```
+
+### Build Failing in CI
+
+**Solution:**
+
+Run ts-css build before framework build:
+
+```yaml
 
 - run: bun run cssx build --minify
 - run: bun run build
