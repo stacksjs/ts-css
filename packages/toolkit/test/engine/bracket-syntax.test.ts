@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { expandBracketSyntax, extractClasses } from '../../src/engine/parser'
+import { extractClasses } from '../../src/engine/extract'
+import { expandBracketSyntax } from '../../src/engine/groups'
 
 describe('Bracket Syntax', () => {
   describe('expandBracketSyntax', () => {

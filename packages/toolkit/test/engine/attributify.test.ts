@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import { extractAttributifyClasses, extractClasses } from '../../src/engine/parser'
+import { extractAttributifyClasses } from '../../src/engine/attributify'
+import { extractClasses } from '../../src/engine/extract'
 
 describe('Attributify Mode', () => {
   describe('extractAttributifyClasses', () => {

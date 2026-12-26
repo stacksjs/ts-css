@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { extractClasses } from '../../src/engine/parser'
+import { extractClasses } from '../../src/engine/extract'
 
 test('a large inline bundle keeps code classes without treating unrelated attributes as classes', () => {
   const script = Array.from({ length: 32000 }, (_, index) => JSON.stringify(index % 2 ? 'bg-red-500' : 'text-blue-600')).join(',')

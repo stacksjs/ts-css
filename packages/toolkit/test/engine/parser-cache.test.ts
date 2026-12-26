@@ -1,6 +1,7 @@
 import type { BracketSyntaxConfig } from '../../src/engine/types'
 import { describe, expect, it } from 'bun:test'
-import { clearParseCaches, expandBracketSyntax, parseClass } from '../../src/engine/parser'
+import { expandBracketSyntax } from '../../src/engine/groups'
+import { clearParseCaches, parseClass } from '../../src/engine/parser'
 
 describe('parse cache bounds', () => {
   it('stays bounded as unique classes accumulate', () => {

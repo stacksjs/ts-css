@@ -1,4 +1,4 @@
-import type { CodeStringsConfig } from './parser'
+import type { CodeStringsConfig } from './extract'
 
 export interface CompileClassConfig {
   /**

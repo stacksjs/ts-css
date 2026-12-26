@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
 import { CSSGenerator } from '../../src/engine/generator'
-import { extractClasses } from '../../src/engine/parser'
+import { extractClasses } from '../../src/engine/extract'
 
 /**
  * These go through the SCAN path, not `generate()`.

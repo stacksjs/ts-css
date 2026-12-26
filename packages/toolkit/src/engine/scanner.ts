@@ -1,7 +1,7 @@
 import type { CompileClassTransformer } from './transformer-compile-class'
-import type { ExtractClassesOptions } from './parser'
+import type { ExtractClassesOptions } from './extract'
 import { Glob } from 'bun'
-import { extractClasses } from './parser'
+import { extractClasses } from './extract'
 
 /**
  * How many files to read at once. High enough to keep the disk busy, low

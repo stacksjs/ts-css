@@ -2,7 +2,7 @@ import type { BunPlugin } from 'bun'
 import type { CssConfig, CssOptions } from './types'
 import { defaultConfig } from './config'
 import { CSSGenerator } from './generator'
-import { extractClasses } from './parser'
+import { extractClasses } from './extract'
 import { resolveSafelist } from './safelist'
 
 export interface CssPluginOptions {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
 import { CSSGenerator } from '../../src/engine/generator'
 import { arbitraryBreakpoint } from '../../src/engine/variants'
-import { extractClasses, parseClass } from '../../src/engine/parser'
+import { extractClasses } from '../../src/engine/extract'
+import { expandBracketSyntax } from '../../src/engine/groups'
+import { parseClass } from '../../src/engine/parser'
 
 describe('parseClass', () => {
   it('should parse simple utility without value', () => {
@@ -930,14 +932,12 @@ describe('extractClasses expression attributes', () => {
 
 describe('bracket and colon syntax edge cases', () => {
   it('colon-syntax negatives produce the canonical negative form', () => {
-    const { expandBracketSyntax } = require('../../src/engine/parser')
     expect(expandBracketSyntax('m:-2', { colonSyntax: true })).toEqual(['-m-2'])
     expect(expandBracketSyntax('mt:-4', { colonSyntax: true })).toEqual(['-mt-4'])
     expect(expandBracketSyntax('bg:black', { colonSyntax: true })).toEqual(['bg-black'])
   })
 
   it('text[<colorFamily>] maps to the 500 shade instead of an invalid bare family', () => {
-    const { expandBracketSyntax } = require('../../src/engine/parser')
     expect(expandBracketSyntax('text[red]', {})).toEqual(['text-red-500'])
     expect(expandBracketSyntax('text[white]', {})).toEqual(['text-white'])
     expect(expandBracketSyntax('text[arial]', {})).toEqual(['font-[arial]'])

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { extractClasses } from '../../src/engine/parser'
+import { extractClasses } from '../../src/engine/extract'
 
 /**
  * Extraction from string literals in code.
