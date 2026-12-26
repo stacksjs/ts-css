@@ -1,4 +1,5 @@
 import type { UtilityRule } from './rules'
+import type { CssConfig, ParsedClass } from './types'
 import { BORDER_SPACING } from './composed'
 import { applyOpacity, splitColor, utilityColor, valueKind } from './color'
 import { isNumber } from './format'
@@ -486,14 +487,25 @@ export const willChangeRule: UtilityRule = (parsed) => {
   return WILL_CHANGE_VALUES[parsed.base] ? { 'will-change': WILL_CHANGE_VALUES[parsed.base] } : undefined
 }
 
+/** What fills a shape besides a color: a gradient or pattern, with a fallback. */
+const PAINT_SOURCE = /^(?:url\(.*\)(?: .+)?|context-fill|context-stroke)$/
+
+/** The value of `fill` or `stroke` that a class names. */
+function paint(parsed: ParsedClass, config: CssConfig): string | undefined {
+  if (parsed.value === 'none' || (parsed.arbitrary && PAINT_SOURCE.test(parsed.value ?? '')))
+    return parsed.value
+  return utilityColor(parsed, config)
+}
+
+/** `fill-red-500/50`, `fill-none`, `fill-[url(#gradient)]`. */
 export const fillRule: UtilityRule = (parsed, config) =>
-  parsed.utility === 'fill' ? setAll(['fill'], parsed.value === 'none' ? 'none' : utilityColor(parsed, config)) : undefined
+  parsed.utility === 'fill' ? setAll(['fill'], paint(parsed, config)) : undefined
 
 /** `stroke-red-500/50`, `stroke-2`, `stroke-[red]`, `stroke-[1.5]`. */
 export const strokeRule: UtilityRule = (parsed, config) => {
   if (parsed.utility !== 'stroke' || !parsed.value)
     return undefined
-  const color = parsed.value === 'none' ? 'none' : utilityColor(parsed, config)
+  const color = paint(parsed, config)
   if (color !== undefined)
     return setAll(['stroke'], color)
   return !parsed.modified && (parsed.arbitrary || isNumber(parsed.value)) ? setAll(['stroke-width'], parsed.value) : undefined
