@@ -92,6 +92,21 @@ const FIXED_MEDIA: Record<string, string> = table({
   'forced-colors': '(forced-colors: active)',
 })
 
+const OTHER_VARIANTS: ReadonlySet<string> = new Set([
+  'sm', 'md', 'lg', 'xl', '2xl', 'dark', 'light', 'rtl', 'ltr', 'starting', '*', '**', 'group', 'peer',
+])
+
+/** `group-hover`, `data-[state=open]`, `max-md`. None of these start the name of a utility. */
+const VARIANT_FAMILY = /^(?:@|\[|(?:group|peer|has|not|in|aria|data|supports|nth|max|min)-)/
+
+/**
+ * Whether `name` is one of the built-in variants, for telling `hover:p` from
+ * `bg:black` where both mean something.
+ */
+export function isVariantName(name: string): boolean {
+  return name in VARIANT_SELECTORS || name in FIXED_MEDIA || OTHER_VARIANTS.has(name) || VARIANT_FAMILY.test(name)
+}
+
 /** Longest first: `nth-last-of-type-2` is not `nth-last-` with `of-type-2`. */
 const NTH_FUNCTIONS: [string, string][] = [
   ['nth-last-of-type-', 'nth-last-of-type'],
