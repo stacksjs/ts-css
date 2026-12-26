@@ -19,7 +19,9 @@ bun add @stacksjs/ts-css
 
 ## Commands
 
-### `build` Build CSS from your content files.
+### `build`
+
+Build CSS from your content files.
 
 ```bash
 
@@ -35,7 +37,11 @@ cssx build [options]
 - `--content <pattern>` - Content file pattern
 - `--config <path>` - Path to config file
 - `--verbose` - Show detailed output
-- `--no-preflight` - Skip preflight CSS**Examples:**
+- `--no-preflight` - Skip preflight CSS
+
+The output cannot be the input stylesheet. A config file with an error in it stops the command.
+
+**Examples:**
 
 ```bash
 
@@ -79,7 +85,9 @@ cssx build --no-preflight
 
 ```
 
-### `watch` Build and watch for changes (equivalent to `build --watch`).
+### `watch`
+
+Build and watch for changes (equivalent to `build --watch`).
 
 ```bash
 
@@ -94,6 +102,7 @@ cssx watch [options]
 - `--content <pattern>` - Content file pattern
 - `--config <path>` - Path to config file
 - `--verbose` - Show detailed output
+- `--no-preflight` - Skip preflight CSS
 
 **Examples:**
 
@@ -133,7 +142,9 @@ cssx watch --verbose
 
 ```
 
-### `init` Create a `css.config.ts` configuration file.
+### `init`
+
+Create a `css.config.ts` configuration file.
 
 ```bash
 cssx init [options]
@@ -186,7 +197,9 @@ export default config
 
 ```
 
-### `analyze` Analyze utility class usage and show statistics.
+### `analyze`
+
+Analyze utility class usage and show statistics.
 
 ```bash
 cssx analyze [options]
@@ -244,7 +257,7 @@ cssx analyze --verbose
   shadow               28 classes
 ```
 
-**JSON output**(`--json`):
+**JSON output** (`--json`):
 
 ```json
 {
@@ -264,7 +277,9 @@ cssx analyze --verbose
 }
 ```
 
-### `clean` Remove the output CSS file.
+### `clean`
+
+Remove the output CSS file.
 
 ```bash
 
@@ -275,6 +290,7 @@ cssx clean [options]
 **Options:**
 
 - `--config <path>` - Path to config file
+- `--output <path>` - Output CSS file path (defaults to the config's output)
 
 **Examples:**
 
@@ -297,7 +313,9 @@ cssx clean --config ./custom.config.ts
 
 ```
 
-### `preflight` Generate only the preflight (reset) CSS.
+### `preflight`
+
+Generate only the preflight (reset) CSS.
 
 ```bash
 cssx preflight [options]
@@ -329,7 +347,9 @@ cssx preflight --output ./reset.css
 📦 File size: 3.21 KB
 ```
 
-### `version` Show the ts-css version.
+### `version`
+
+Show the ts-css version.
 
 ```bash
 
@@ -347,7 +367,9 @@ cssx --version
 1.0.0
 ```
 
-### `help` Show help information.
+### `help`
+
+Show help information.
 
 ```bash
 

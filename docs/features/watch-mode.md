@@ -26,7 +26,7 @@ cssx build --watch
 When you start watch mode, ts-css:
 
 1. **Performs Initial Build** - Generates CSS from your current files
-2. **Watches Content Directories** - Monitors all directories matching your content patterns
+2. **Watches Your Files** - Monitors every file matching your content patterns, and the config
 3. **Detects Changes** - Listens for file modifications, additions, and deletions
 4. **Rebuilds Automatically** - Regenerates CSS when changes are detected
 5. **Shows Statistics** - Displays build time and class count after each rebuild
@@ -54,16 +54,12 @@ export default config
 
 ## File Types
 
-Watch mode monitors these file extensions by default:
+Watch mode watches every file that matches `content`, whatever its extension, and also:
 
-- `.html` - HTML files
-- `.js` - JavaScript files
-- `.ts` - TypeScript files
-- `.jsx` - React JSX files
-- `.tsx` - React TypeScript files
-- `.stx` - Stacks template files
-- `.vue` - Vue single-file components
-- `.svelte` - Svelte components
+- the config file: a change takes effect at once, and a config with an error in it is reported while the last one stays in use
+- the input stylesheet, if there is one
+
+New and deleted files count too.
 
 ## Features
 

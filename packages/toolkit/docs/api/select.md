@@ -85,13 +85,13 @@ matcher treats stateful pseudos as never-matching.
 | ---------------------------- | ------- | -------------------------------------------------------------------- |
 | `adapter`                    | —       | **Required.** The `Adapter` for your tree.                           |
 | `xmlMode`                    | `false` | Disable HTML quirks (case-insensitive tags / attrs).                 |
-| `lowerCaseAttributeNames`    | `true`  | Lowercase attribute names before matching.                           |
-| `lowerCaseTags`              | `true`  | Lowercase tag names.                                                  |
+| `lowerCaseAttributeNames`    | `true`, `false` in `xmlMode` | Lowercase attribute names before matching.      |
+| `lowerCaseTags`              | `true`, `false` in `xmlMode` | Lowercase tag names.                             |
 | `cacheResults`               | `true`  | Cache compiled selectors keyed by selector string.                   |
-| `context`                    | —       | Reference node(s) for `:scope`.                                      |
+| `context`                    | —       | Reference node(s) for `:scope` and `> a`. Default: where the search starts. |
 | `pseudos`                    | —       | Map of custom pseudo-class implementations.                          |
 | `relativeSelector`           | —       | Match `:has` lazily.                                                  |
-| `quirksMode`                 | `false` | Match HTML quirks-mode attribute case rules.                         |
+| `quirksMode`                 | `false` | Match classes and ids without regard to case.                        |
 
 ## Supported selectors
 
@@ -100,11 +100,13 @@ matcher treats stateful pseudos as never-matching.
 | Type / universal      | `div`, `*`, `svg\|circle` (namespaces in xmlMode)   |
 | Class / id            | `.foo`, `#bar`                                       |
 | Attribute             | `[a]`, `[a=x]`, `[a~=x]`, `[a\|=x]`, `[a^=x]`, `[a$=x]`, `[a*=x]` (with `i` / `s` case flags) |
-| Combinators           | `a b`, `a > b`, `a + b`, `a ~ b`, `a \|\| b`         |
-| Structural pseudos    | `:first-child`, `:last-child`, `:only-child`, `:first-of-type`, `:last-of-type`, `:only-of-type`, `:nth-child(...)`, `:nth-last-child(...)`, `:nth-of-type(...)`, `:nth-last-of-type(...)` |
+| Combinators           | `a b`, `a > b`, `a + b`, `a ~ b`                       |
+| Structural pseudos    | `:first-child`, `:last-child`, `:only-child`, `:first-of-type`, `:last-of-type`, `:only-of-type`, `:nth-child(...)`, `:nth-last-child(...)`, `:nth-of-type(...)`, `:nth-last-of-type(...)`, with `of S` in the first two |
 | Logical pseudos       | `:is(...)`, `:not(...)`, `:where(...)`, `:has(...)`, `:matches(...)` |
-| Other pseudos         | `:empty`, `:root`, `:scope`                          |
-| Stateful pseudos      | `:hover`, `:active`, `:visited`, `:focus`, etc. — gated on adapter `is*` hooks. |
+| Other pseudos         | `:empty`, `:root`, `:scope`, `:contains("text")`, `:icontains("text")` |
+| Form and link pseudos | `:checked`, `:selected`, `:disabled`, `:enabled`, `:required`, `:optional`, `:link`, `:any-link`, `:header`, `:input`, `:button`, … as HTML defines them |
+| Stateful pseudos      | `:hover`, `:active`, `:visited` — through the adapter's `is*` hooks. Others, such as `:focus`, match nothing unless `options.pseudos` has them. |
+| Pseudo-elements       | `a::before` matches no element, as in a browser.     |
 
 ## Custom pseudo-classes
 

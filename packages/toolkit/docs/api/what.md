@@ -36,8 +36,10 @@ parse('div > p, .foo')
 | Option                       | Default | Description                                              |
 | ---------------------------- | ------- | -------------------------------------------------------- |
 | `xmlMode`                    | `false` | Disable HTML quirks (case-insensitive tags / attrs).     |
-| `lowerCaseAttributeNames`    | `true`  | Lowercase attribute names (HTML default).                 |
-| `lowerCaseTags`              | `true`  | Lowercase tag names.                                      |
+| `lowerCaseAttributeNames`    | `true`, `false` in `xmlMode` | Lowercase attribute names (HTML default). |
+| `lowerCaseTags`              | `true`, `false` in `xmlMode` | Lowercase tag names. |
+
+Throws on text that is no selector, such as `a,` or `a > > b`.
 
 ## `stringify(ast)`
 
@@ -84,6 +86,9 @@ type Selector =
 
 `AttributeAction` is one of:
 `'any'`, `'element'`, `'end'`, `'equals'`, `'exists'`, `'hyphen'`, `'not'`, `'start'`.
+
+`#x` and `.x` have `ignoreCase: 'quirks'`, which tells them from `[id=x]` and
+`[class~=x]`.
 
 | `[a]` form           | `action`     |
 | -------------------- | ------------ |

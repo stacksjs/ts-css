@@ -10,9 +10,17 @@ bun add @stacksjs/ts-css
 
 ## Core Functions
 
-### `build(config: CssConfig): Promise<BuildResult>` Build CSS from content files and return the result.
+### `build(config: CssConfig): Promise<BuildResult>`
 
-**Parameters:**-`config` - Complete ts-css configuration object**Returns:**`Promise<BuildResult>`**Example:**
+Build CSS from content files and return the result.
+
+**Parameters:**
+
+- `config` - Complete ts-css configuration object
+
+**Returns:** `Promise<BuildResult>`
+
+**Example:**
 
 ```typescript
 
@@ -46,7 +54,17 @@ console.log(`Generated CSS:\n${result.css}`)
 
 ```
 
-### `buildAndWrite(config: CssConfig): Promise<BuildResult>` Build CSS and write it to the output file.**Parameters:**-`config` - Complete ts-css configuration object**Returns:**`Promise<BuildResult>`**Example:**
+### `buildAndWrite(config: CssConfig): Promise<BuildResult>`
+
+Build CSS and write it to the output file.
+
+**Parameters:**
+
+- `config` - Complete ts-css configuration object
+
+**Returns:** `Promise<BuildResult>`
+
+**Example:**
 
 ```typescript
 import { buildAndWrite } from '@stacksjs/ts-css/engine'
@@ -62,9 +80,19 @@ console.log(`CSS written to ./dist/styles.css`)
 console.log(`File size: ${result.css.length} bytes`)
 ```
 
-### `writeCSS(css: string, outputPath: string): Promise<void>` Write CSS string to a file.**Parameters:**-`css`- CSS content to write
+### `writeCSS(css: string, outputPath: string): Promise<void>`
 
-- `outputPath` - Path to output file**Returns:**`Promise<void>`**Example:**
+Write CSS string to a file.
+
+**Parameters:**
+
+- `css`- CSS content to write
+
+- `outputPath` - Path to output file
+
+**Returns:** `Promise<void>`
+
+**Example:**
 
 ```typescript
 import { build, writeCSS } from '@stacksjs/ts-css/engine'
@@ -74,7 +102,17 @@ await writeCSS(result.css, './custom/path/output.css')
 
 ```
 
-### `writeTransformedFiles(transformedFiles: Map<string, string>): Promise<void>` Write transformed files to disk (used with compile class transformer).**Parameters:**-`transformedFiles` - Map of file paths to transformed content**Returns:**`Promise<void>`**Example:**
+### `writeTransformedFiles(transformedFiles: Map<string, string>): Promise<void>`
+
+Write transformed files to disk (used with compile class transformer).
+
+**Parameters:**
+
+- `transformedFiles` - Map of file paths to transformed content
+
+**Returns:** `Promise<void>`
+
+**Example:**
 
 ```typescript
 import { build, writeTransformedFiles } from '@stacksjs/ts-css/engine'
@@ -95,14 +133,18 @@ if (result.transformedFiles) {
 
 ### `CSSGenerator`
 
-Class responsible for generating CSS from utility classes.**Constructor:**
+Class responsible for generating CSS from utility classes.
+
+**Constructor:**
 
 ```typescript
 new CSSGenerator(config: CssConfig)
 
 ```
 
-**Methods:**#### `generate(className: string): void` Generate CSS for a single utility class.
+**Methods:**
+
+#### `generate(className: string): void` Generate CSS for a single utility class.
 
 ```typescript
 import { CSSGenerator } from '@stacksjs/ts-css/engine'
@@ -115,7 +157,15 @@ generator.generate('flex')
 const css = generator.toCSS()
 ```
 
-#### `toCSS(minify?: boolean): string` Generate final CSS output.**Parameters:**-`minify` - Whether to minify the output (default: false)**Returns:**`string`- Generated CSS
+#### `toCSS(minify?: boolean): string`
+
+Generate final CSS output.
+
+**Parameters:**
+
+- `minify` - Whether to minify the output (default: false)
+
+**Returns:** `string`- Generated CSS
 
 ```typescript
 
@@ -124,7 +174,9 @@ const prettyCSS = generator.toCSS(false) // Formatted
 
 ```
 
-#### `reset(): void` Reset the generator state (clear all generated rules).
+#### `reset(): void`
+
+Reset the generator state (clear all generated rules).
 
 ```typescript
 generator.reset()
@@ -164,7 +216,9 @@ console.log(css)
 
 ### `Scanner`
 
-Class responsible for scanning files for utility classes.**Constructor:**
+Class responsible for scanning files for utility classes.
+
+**Constructor:**
 
 ```typescript
 new Scanner(
@@ -173,7 +227,11 @@ new Scanner(
 )
 ```
 
-**Methods:**#### `scan(): Promise<{ classes: Set<string>, transformedFiles: Map<string, string> }>` Scan files and extract utility classes.**Returns:**Object with:
+**Methods:**
+
+#### `scan(): Promise<{ classes: Set<string>, transformedFiles: Map<string, string> }>` Scan files and extract utility classes.
+
+**Returns:**Object with:
 
 - `classes` - Set of found utility classes
 - `transformedFiles` - Map of transformed files (if transformer provided)
@@ -195,9 +253,15 @@ for (const className of classes) {
 
 ## Parser
 
-### `parseClass(className: string): ParsedClass` Parse a utility class string into its components.
+### `parseClass(className: string): ParsedClass`
 
-**Parameters:**-`className` - Class name to parse**Returns:**`ParsedClass` object
+Parse a utility class string into its components.
+
+**Parameters:**
+
+- `className` - Class name to parse
+
+**Returns:** `ParsedClass` object
 
 **Example:**
 
@@ -250,8 +314,18 @@ const config = {
 
 ```
 
-### `loadConfig(options): Promise<CssConfig>` Load configuration from file (used internally by CLI).**Parameters:**-`options.name`- Config name (default: 'css')
-- `options.defaultConfig` - Default configuration**Returns:**`Promise<CssConfig>`**Example:**
+### `loadConfig(options): Promise<CssConfig>`
+
+Load configuration from file (used internally by CLI).
+
+**Parameters:**
+
+- `options.name`- Config name (default: 'css')
+- `options.defaultConfig` - Default configuration
+
+**Returns:** `Promise<CssConfig>`
+
+**Example:**
 
 ```typescript
 import { defaultConfig, loadConfig } from '@stacksjs/ts-css/engine'
@@ -266,7 +340,9 @@ const config = await loadConfig({
 
 ### `CompileClassTransformer`
 
-Class for transforming compile class markers into optimized class names.**Constructor:**
+Class for transforming compile class markers into optimized class names.
+
+**Constructor:**
 
 ```typescript
 new CompileClassTransformer(config?: {
@@ -277,7 +353,9 @@ new CompileClassTransformer(config?: {
 
 ```
 
-**Methods:**#### `getCompiledClasses(): Map<string, { className: string, utilities: string[] }>`
+**Methods:**
+
+#### `getCompiledClasses(): Map<string, { className: string, utilities: string[] }>`
 
 Get all compiled classes.
 
@@ -303,7 +381,9 @@ for (const [hash, data] of compiled) {
 
 ## Types
 
-### `CssConfig` Complete configuration interface.
+### `CssConfig`
+
+Complete configuration interface.
 
 ```typescript
 
@@ -326,13 +406,17 @@ interface CssConfig {
 
 ```
 
-### `CssOptions` Partial configuration for user configs.
+### `CssOptions`
+
+Partial configuration for user configs.
 
 ```typescript
 type CssOptions = Partial<CssConfig>
 ```
 
-### `Theme` Theme configuration interface.
+### `Theme`
+
+Theme configuration interface.
 
 ```typescript
 
@@ -348,7 +432,9 @@ interface Theme {
 
 ```
 
-### `BuildResult` Result from build operations.
+### `BuildResult`
+
+Result from build operations.
 
 ```typescript
 interface BuildResult {
@@ -360,7 +446,9 @@ interface BuildResult {
 }
 ```
 
-### `ParsedClass` Parsed utility class structure.
+### `ParsedClass`
+
+Parsed utility class structure.
 
 ```typescript
 
@@ -375,7 +463,9 @@ interface ParsedClass {
 
 ```
 
-### `Preset` Preset configuration interface.
+### `Preset`
+
+Preset configuration interface.
 
 ```typescript
 interface Preset {
@@ -388,7 +478,9 @@ interface Preset {
 }
 ```
 
-### `CustomRule` Custom rule definition.
+### `CustomRule`
+
+Custom rule definition.
 
 ```typescript
 
@@ -399,7 +491,9 @@ type CustomRule = [
 
 ```
 
-### `Preflight` Preflight CSS definition.
+### `Preflight`
+
+Preflight CSS definition.
 
 ```typescript
 interface Preflight {
@@ -407,7 +501,9 @@ interface Preflight {
 }
 ```
 
-### `CompileClassConfig` Compile class transformer configuration.
+### `CompileClassConfig`
+
+Compile class transformer configuration.
 
 ```typescript
 
@@ -420,7 +516,9 @@ interface CompileClassConfig {
 
 ```
 
-### `VariantConfig` Variant configuration interface.
+### `VariantConfig`
+
+Variant configuration interface.
 
 ```typescript
 interface VariantConfig {

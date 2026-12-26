@@ -71,15 +71,15 @@ The transformer will:
 
 1. **Scan Files** - Find all classes marked with `:tc:`
 2. **Generate Names** - Create deterministic hashed class names
-3. **Transform Files** - Replace original classes with compiled names
+3. **Transform Files** - Write copies with the compiled names, next to the stylesheet
 4. **Generate CSS** - Output CSS for both compiled and original utilities
 
 ### 4. Result
 
-Your HTML is automatically transformed:
+A copy of your HTML is written next to the stylesheet; your source files stay as they are:
 
 ```html
-<!-- Your source file is updated automatically -->
+<!-- dist/src/index.html -->
 <div class="tc-2k9d3a">
   Content
 </div>
@@ -115,6 +115,19 @@ const config = {
   },
 } satisfies CssOptions
 
+```
+
+### Output Directory
+
+Copies go into the directory of the stylesheet, under the same path as their source. Set `outDir` to put them elsewhere:
+
+```typescript
+const config = {
+  compileClass: {
+    enabled: true,
+    outDir: './build',
+  },
+} satisfies CssOptions
 ```
 
 ### Custom Trigger
@@ -246,7 +259,7 @@ export function Button({ children }: { children: React.ReactNode }) {
 After build:
 
 ```tsx
-// Component.tsx (automatically transformed)
+// dist/src/Component.tsx (a copy with the compiled name)
 export function Button({ children }: { children: React.ReactNode }) {
   return (
     <button className="tc-7k3m2p">
