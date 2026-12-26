@@ -92,7 +92,7 @@ export function plugin(options: CssPluginOptions = {}): BunPlugin {
         ],
       } as CssConfig
 
-      const includePreflight = options.includePreflight ?? true
+      const includePreflight = options.includePreflight ?? config.includePreflight ?? true
 
       // Process HTML files
       build.onLoad({ filter: /\.html?$/ }, async ({ path }) => {
@@ -121,11 +121,12 @@ export function plugin(options: CssPluginOptions = {}): BunPlugin {
         // Generate CSS output
         const css = generator.toCSS(includePreflight, config.minify)
 
-        // Inject CSS into HTML. Fragments without </head> previously came
-        // back unchanged — the generated CSS was silently dropped.
+        // A fragment has no head to put the CSS in. The replacement is a
+        // function because `$'` in CSS, as in `[href$='.pdf']`, has a meaning
+        // in a string.
         const styleTag = `<style>${css}</style>`
-        const contents = html.includes('</head>')
-          ? html.replace('</head>', `${styleTag}\n</head>`)
+        const contents = /<\/head\s*>/i.test(html)
+          ? html.replace(/<\/head\s*>/i, end => `${styleTag}\n${end}`)
           : `${styleTag}\n${html}`
 
         return {
