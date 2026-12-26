@@ -1,4 +1,5 @@
 import type { CssConfig } from './types'
+import { CSSGenerator } from './generator'
 
 export interface CompileClassOptions {
   /**
@@ -218,29 +219,12 @@ export class CompileClassTransformer {
   }
 
   /**
-   * Generate CSS for compiled classes
-  */
-  generateCSS(config: CssConfig, generator: any): string {
-    const compiledClasses = this.getCompiledClasses()
-    let css = ''
-
-    for (const [, { className, utilities }] of compiledClasses) {
-      // Generate CSS for each utility in the group
-      for (const utility of utilities) {
-        generator.generate(utility)
-      }
-
-      // Get the generated CSS and wrap it with the compiled class name
-      const _generatedCSS = generator.toCSS(false)
-
-      // We need to extract just the CSS for these utilities
-      // This is a simplified approach - in production you'd want to track
-      // which rules were generated for which utilities
-      css += `\n/* Compiled class: ${className} */\n`
-      css += `/* Original utilities: ${utilities.join(' ')} */\n`
-    }
-
-    return css
+   * The stylesheet for the compiled classes alone.
+   */
+  generateCSS(config: CssConfig, generator: CSSGenerator = new CSSGenerator(config)): string {
+    for (const { className, utilities } of this.getCompiledClasses().values())
+      generator.generateCompiledClass(className, utilities)
+    return generator.toCSS(false)
   }
 
   /**
