@@ -1,15 +1,18 @@
 import type { UtilityRule } from './rules'
 import { TRANSFORM_2D, TRANSFORM_3D } from './composed'
-import { fractionToPercent, negate } from './format'
+import { formatNumber, isNumber, negate } from './format'
+import { setAll, sizeLength } from './lengths'
+import { splitTopLevel } from './arbitrary'
+import { table } from './table'
 
 // The utilities whose variable holds the whole function; see TRANSFORM_2D.
-const TRANSFORM_3D_FNS: Record<string, string> = {
+const TRANSFORM_3D_FNS: Record<string, string> = table({
   'translate-z': 'translateZ',
   'rotate-x': 'rotateX',
   'rotate-y': 'rotateY',
   'rotate-z': 'rotateZ',
   'scale-z': 'scaleZ',
-}
+})
 
 /** Set one part of the element's transform, leaving the others in place. */
 function transformPart(utility: string, value: string): Record<string, string> {
@@ -17,17 +20,17 @@ function transformPart(utility: string, value: string): Record<string, string> {
   return { [`--tc-${utility}`]: fn ? `${fn}(${value})` : value, 'transform': TRANSFORM_2D }
 }
 
-const BACKFACE_VISIBILITY_VALUES: Record<string, string> = {
+const BACKFACE_VISIBILITY_VALUES: Record<string, string> = table({
   'backface-visible': 'visible',
   'backface-hidden': 'hidden',
-}
+})
 
-const TRANSFORM_STYLE_VALUES: Record<string, string> = {
+const TRANSFORM_STYLE_VALUES: Record<string, string> = table({
   'transform-flat': 'flat',
   'transform-3d': 'preserve-3d',
-}
+})
 
-const TRANSITION_PROPERTY_PROPERTIES: Record<string, string> = {
+const TRANSITION_PROPERTY_PROPERTIES: Record<string, string> = table({
   'transition-none': 'none',
   'transition-all': 'all',
   'transition': 'color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter',
@@ -35,70 +38,72 @@ const TRANSITION_PROPERTY_PROPERTIES: Record<string, string> = {
   'transition-opacity': 'opacity',
   'transition-shadow': 'box-shadow',
   'transition-transform': 'transform',
-}
+})
 
-const TRANSITION_TIMING_TIMINGS: Record<string, string> = {
+const TRANSITION_TIMING_TIMINGS: Record<string, string> = table({
   'ease-linear': 'linear',
   'ease-in': 'cubic-bezier(0.4, 0, 1, 1)',
   'ease-out': 'cubic-bezier(0, 0, 0.2, 1)',
   'ease-in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
   // Opt back out of an inherited easing.
   'ease-initial': 'initial',
-}
+})
 
-const TRANSITION_BEHAVIOR_VALUES: Record<string, string> = {
+const TRANSITION_BEHAVIOR_VALUES: Record<string, string> = table({
   // Tailwind's spellings, plus the longhand ones this engine already had.
   'transition-normal': 'normal',
   'transition-discrete': 'allow-discrete',
   'transition-behavior-normal': 'normal',
   'transition-behavior-allow-discrete': 'allow-discrete',
-}
+})
 
-const ANIMATION_ANIMATIONS: Record<string, string> = {
+const ANIMATION_ANIMATIONS: Record<string, string> = table({
   none: 'none',
   spin: 'spin 1s linear infinite',
   ping: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite',
   pulse: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
   bounce: 'bounce 1s infinite',
-}
+})
 
-const ANIMATION_PLAY_STATE_VALUES: Record<string, string> = {
+const ANIMATION_PLAY_STATE_VALUES: Record<string, string> = table({
   'animate-running': 'running',
   'animate-paused': 'paused',
-}
+})
 
-const ANIMATION_DIRECTION_VALUES: Record<string, string> = {
+const ANIMATION_DIRECTION_VALUES: Record<string, string> = table({
   'animate-normal': 'normal',
   'animate-reverse': 'reverse',
   'animate-alternate': 'alternate',
   'animate-alternate-reverse': 'alternate-reverse',
-}
+})
 
-const ANIMATION_FILL_MODE_VALUES: Record<string, string> = {
+const ANIMATION_FILL_MODE_VALUES: Record<string, string> = table({
   'animate-fill-none': 'none',
   'animate-fill-forwards': 'forwards',
   'animate-fill-backwards': 'backwards',
   'animate-fill-both': 'both',
-}
+})
 
-const ANIMATION_TIMING_VALUES: Record<string, string> = {
+const ANIMATION_TIMING_VALUES: Record<string, string> = table({
   'animate-ease-linear': 'linear',
   'animate-ease-in': 'cubic-bezier(0.4, 0, 1, 1)',
   'animate-ease-out': 'cubic-bezier(0, 0, 0.2, 1)',
   'animate-ease-in-out': 'cubic-bezier(0.4, 0, 0.2, 1)',
-}
+})
 
 
 // Transform, Transition, Animation utilities
 
-const TRANSFORM_VALUES: Record<string, string> = {
+const TRANSFORM_VALUES: Record<string, string> = table({
   'transform': TRANSFORM_2D,
   'transform-cpu': TRANSFORM_2D,
   'transform-gpu': TRANSFORM_3D,
   'transform-none': 'none',
-}
+})
 
 export const transformRule: UtilityRule = (parsed) => {
+  if (parsed.utility === 'transform' && parsed.arbitrary && parsed.value)
+    return { transform: parsed.value }
   const value = TRANSFORM_VALUES[parsed.base]
   return value ? { transform: value } : undefined
 }
@@ -111,23 +116,14 @@ function scaleToken(parsed: { value?: string, arbitrary: boolean }): string | un
   if (parsed.arbitrary)
     return parsed.value
   if (/^-?\d+(?:\.\d+)?$/.test(parsed.value))
-    return String(Number(parsed.value) / 100)
+    return formatNumber(Number(parsed.value) / 100)
   return undefined
 }
 
-/** Split `1.5,2` into its two axes; a comma inside a function is not one. */
+/** Split `1.5,2` or `1.5 2` into its two axes; one value counts for both. */
 function splitAxes(value: string): [string, string] {
-  let depth = 0
-  for (let i = 0; i < value.length; i++) {
-    const character = value[i]
-    if (character === '(')
-      depth++
-    else if (character === ')')
-      depth--
-    else if (character === ',' && depth === 0)
-      return [value.slice(0, i).trim(), value.slice(i + 1).trim()]
-  }
-  return [value, value]
+  const [x, y] = (splitTopLevel(value, ',').length > 1 ? splitTopLevel(value, ',') : splitTopLevel(value.trim(), ' ')).map(part => part.trim())
+  return [x, y ?? x]
 }
 
 // A bare angle token is a number (deg implied) or a number with an explicit
@@ -164,84 +160,74 @@ export const rotateRule: UtilityRule = (parsed) => {
   return value !== undefined ? transformPart(utility, value) : undefined
 }
 
+const TRANSLATE_NAMES: Record<string, string> = table({
+  full: '100%',
+  half: '50%',
+})
+
+/** `translate-x-4`, `-translate-y-1/2`, `translate-[10px,20px]`, `translate-z-2`. */
 export const translateRule: UtilityRule = (parsed, config) => {
-  const getTranslateValue = (val: string): string | undefined => {
-    // Handle fractions: 1/2 -> 50%, 1/3 -> 33.333333%, etc.
-    if (val.includes('/')) {
-      const [num, denom] = val.split('/')
-      return fractionToPercent(Number(num), Number(denom))
-    }
-    // Handle special keywords
-    if (val === 'full')
-      return '100%'
-    if (val === 'half')
-      return '50%'
-    // Arbitrary values pass through; theme scale and off-scale numbers
-    // resolve like spacing. Unknown words are rejected — they previously
-    // emitted translateX(foo).
-    if (parsed.arbitrary)
-      return val
-    const hit = config.theme.spacing[val]
-    if (hit !== undefined)
-      return hit
-    if (/^\d+(?:\.\d+)?$/.test(val))
-      return `${Number.parseFloat(val) * 0.25}rem`
+  const { utility, value } = parsed
+  if (!value || !/^translate(?:-[xyz])?$/.test(utility))
     return undefined
+  const distance = (token: string): string | undefined => {
+    if (parsed.arbitrary || !token.startsWith('-'))
+      return sizeLength(parsed, config, TRANSLATE_NAMES, token)
+    const positive = sizeLength(parsed, config, TRANSLATE_NAMES, token.slice(1))
+    return positive === undefined ? undefined : negate(positive)
   }
 
-  const { utility } = parsed
-  if (!parsed.value || (utility !== 'translate-x' && utility !== 'translate-y' && utility !== 'translate-z'))
+  if (utility === 'translate') {
+    const [x, y] = (parsed.arbitrary ? splitAxes(value) : [value, value]).map(distance)
+    return x === undefined || y === undefined ? undefined : { '--tc-translate-x': x, '--tc-translate-y': y, 'transform': TRANSFORM_2D }
+  }
+  const length = distance(value)
+  // Depth has no size that a percentage could be of.
+  if (length === undefined || (utility === 'translate-z' && length.endsWith('%')))
     return undefined
-
-  let value: string | undefined
-  if (parsed.value.startsWith('-')) {
-    const resolved = getTranslateValue(parsed.value.slice(1))
-    value = resolved === undefined ? undefined : negate(resolved)
-  }
-  else {
-    value = getTranslateValue(parsed.value)
-  }
-  return value !== undefined ? transformPart(utility, value) : undefined
+  return transformPart(utility, length)
 }
 
 export const skewRule: UtilityRule = (parsed) => {
-  if (!parsed.value || (parsed.utility !== 'skew-x' && parsed.utility !== 'skew-y'))
+  const { utility } = parsed
+  if (!parsed.value || !/^skew(?:-[xy])?$/.test(utility))
     return undefined
+  if (utility === 'skew') {
+    const [x, y] = (parsed.arbitrary ? splitAxes(parsed.value) : [parsed.value, parsed.value]).map(value => angleToken({ value, arbitrary: parsed.arbitrary }))
+    return x === undefined || y === undefined ? undefined : { '--tc-skew-x': x, '--tc-skew-y': y, 'transform': TRANSFORM_2D }
+  }
   const value = angleToken(parsed)
-  return value !== undefined ? transformPart(parsed.utility, value) : undefined
+  return value !== undefined ? transformPart(utility, value) : undefined
 }
 
+// Handle predefined values
+const TRANSFORM_ORIGIN_ORIGINS: Record<string, string> = table({
+  'center': 'center',
+  'top': 'top',
+  'top-right': 'top right',
+  'right': 'right',
+  'bottom-right': 'bottom right',
+  'bottom': 'bottom',
+  'bottom-left': 'bottom left',
+  'left': 'left',
+  'top-left': 'top left',
+})
+
 export const transformOriginRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'origin' && parsed.value) {
-    // Handle arbitrary values with underscores as spaces
-    if (parsed.arbitrary) {
-      return { 'transform-origin': parsed.value.replace(/_/g, ' ') }
-    }
-    // Handle predefined values
-    const origins: Record<string, string> = {
-      'center': 'center',
-      'top': 'top',
-      'top-right': 'top right',
-      'right': 'right',
-      'bottom-right': 'bottom right',
-      'bottom': 'bottom',
-      'bottom-left': 'bottom left',
-      'left': 'left',
-      'top-left': 'top left',
-    }
-    return origins[parsed.value] ? { 'transform-origin': origins[parsed.value] } : undefined
-  }
-  return undefined
+  if ((parsed.utility !== 'origin' && parsed.utility !== 'perspective-origin') || !parsed.value)
+    return undefined
+  const property = parsed.utility === 'origin' ? 'transform-origin' : 'perspective-origin'
+  return setAll([property], parsed.arbitrary ? parsed.value : TRANSFORM_ORIGIN_ORIGINS[parsed.value])
 }
 
 // Tailwind v4's named perspective scale.
-const PERSPECTIVE_VALUES: Record<string, string> = {
+const PERSPECTIVE_VALUES: Record<string, string> = table({
   dramatic: '100px',
   near: '300px',
   normal: '500px',
   midrange: '800px',
   distant: '1200px',
-}
+})
 
 export const perspectiveRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'perspective' && parsed.value) {
@@ -264,23 +250,6 @@ export const perspectiveRule: UtilityRule = (parsed) => {
   return undefined
 }
 
-export const perspectiveOriginRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'perspective-origin' && parsed.value) {
-    const origins: Record<string, string> = {
-      'center': 'center',
-      'top': 'top',
-      'top-right': 'top right',
-      'right': 'right',
-      'bottom-right': 'bottom right',
-      'bottom': 'bottom',
-      'bottom-left': 'bottom left',
-      'left': 'left',
-      'top-left': 'top left',
-    }
-    return { 'perspective-origin': origins[parsed.value] || parsed.value }
-  }
-}
-
 export const backfaceVisibilityRule: UtilityRule = (parsed) => {
   return BACKFACE_VISIBILITY_VALUES[parsed.base] ? { 'backface-visibility': BACKFACE_VISIBILITY_VALUES[parsed.base] } : undefined
 }
@@ -289,90 +258,43 @@ export const transformStyleRule: UtilityRule = (parsed) => {
   return TRANSFORM_STYLE_VALUES[parsed.base] ? { 'transform-style': TRANSFORM_STYLE_VALUES[parsed.base] } : undefined
 }
 
-// Transition utilities
 export const transitionPropertyRule: UtilityRule = (parsed) => {
-  return TRANSITION_PROPERTY_PROPERTIES[parsed.base] ? { 'transition-property': TRANSITION_PROPERTY_PROPERTIES[parsed.base] } : undefined
+  if (parsed.utility === 'transition' && parsed.arbitrary)
+    return setAll(['transition-property'], parsed.value)
+  return setAll(['transition-property'], TRANSITION_PROPERTY_PROPERTIES[parsed.base])
 }
 
-// Resolve a duration/delay token: presets keep their exact form, arbitrary
-// values pass through verbatim (duration-[2s] must not become "2sms"),
-// bare numbers get the ms suffix, and unknown words are rejected.
-function resolveTimeToken(parsed: { value?: string, arbitrary: boolean }, presets: Record<string, string>): string | undefined {
-  const value = parsed.value!
-  if (presets[value])
-    return presets[value]
-  if (parsed.arbitrary)
-    return value
-  if (/^\d+(?:\.\d+)?$/.test(value))
-    return `${value}ms`
-  return undefined
+const TIME_PROPERTIES: Record<string, string> = table({
+  'duration': 'transition-duration',
+  'delay': 'transition-delay',
+  'animate-duration': 'animation-duration',
+  'animate-delay': 'animation-delay',
+})
+
+/** `duration-300`, `delay-[2s]`, `animate-delay-150`, `duration-initial`. */
+export const timeRule: UtilityRule = (parsed) => {
+  const property = TIME_PROPERTIES[parsed.utility]
+  const { value } = parsed
+  if (!property || !value)
+    return undefined
+  if (parsed.arbitrary || value === 'initial')
+    return { [property]: value }
+  if (!isNumber(value))
+    return undefined
+  return { [property]: value === '0' && property.startsWith('transition') ? '0s' : `${value}ms` }
 }
 
-export const transitionDurationRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'duration' && parsed.value) {
-    // Named duration presets (like Tailwind)
-    const durations: Record<string, string> = {
-      '0': '0s',
-      '75': '75ms',
-      '100': '100ms',
-      '150': '150ms',
-      '200': '200ms',
-      '300': '300ms',
-      '500': '500ms',
-      '700': '700ms',
-      '1000': '1000ms',
-    }
-    const time = resolveTimeToken(parsed, durations)
-    return time !== undefined ? { 'transition-duration': time } : undefined
-  }
-}
-
-export const transitionTimingRule: UtilityRule = (parsed) => {
-  return TRANSITION_TIMING_TIMINGS[parsed.base] ? { 'transition-timing-function': TRANSITION_TIMING_TIMINGS[parsed.base] } : undefined
-}
-
-export const transitionDelayRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'delay' && parsed.value) {
-    // Named delay presets (like Tailwind)
-    const delays: Record<string, string> = {
-      '0': '0s',
-      '75': '75ms',
-      '100': '100ms',
-      '150': '150ms',
-      '200': '200ms',
-      '300': '300ms',
-      '500': '500ms',
-      '700': '700ms',
-      '1000': '1000ms',
-    }
-    const time = resolveTimeToken(parsed, delays)
-    return time !== undefined ? { 'transition-delay': time } : undefined
-  }
-}
+export const transitionTimingRule: UtilityRule = parsed =>
+  setAll(['transition-timing-function'], parsed.utility === 'ease' && parsed.arbitrary ? parsed.value : TRANSITION_TIMING_TIMINGS[parsed.base])
 
 export const transitionBehaviorRule: UtilityRule = (parsed) => {
   return TRANSITION_BEHAVIOR_VALUES[parsed.base] ? { 'transition-behavior': TRANSITION_BEHAVIOR_VALUES[parsed.base] } : undefined
 }
 
-export const animationRule: UtilityRule = (parsed) => {
-  if (parsed.utility !== 'animate') {
-    return undefined
-  }
-
-
-  // Support arbitrary animation values
-  if (parsed.arbitrary && parsed.value) {
-    // Replace underscores with spaces for arbitrary animation values
-    return { animation: parsed.value.replace(/_/g, ' ') }
-  }
-
-  // Support predefined ANIMATION_ANIMATIONS
-  if (parsed.value && ANIMATION_ANIMATIONS[parsed.value]) {
-    return { animation: ANIMATION_ANIMATIONS[parsed.value] }
-  }
-
-  return undefined
-}
+export const animationRule: UtilityRule = parsed =>
+  parsed.utility === 'animate' && parsed.value
+    ? setAll(['animation'], parsed.arbitrary ? parsed.value : ANIMATION_ANIMATIONS[parsed.value])
+    : undefined
 
 // Animation play state
 export const animationPlayStateRule: UtilityRule = (parsed) => {
@@ -399,34 +321,8 @@ export const animationIterationRule: UtilityRule = (parsed) => {
   }
 }
 
-// Animation duration
-export const animationDurationRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'animate-duration' && parsed.value) {
-    const durations: Record<string, string> = {
-      '75': '75ms', '100': '100ms', '150': '150ms', '200': '200ms',
-      '300': '300ms', '500': '500ms', '700': '700ms', '1000': '1000ms',
-    }
-    const time = resolveTimeToken(parsed, durations)
-    return time !== undefined ? { 'animation-duration': time } : undefined
-  }
-}
-
-// Animation delay
-export const animationDelayRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'animate-delay' && parsed.value) {
-    const delays: Record<string, string> = {
-      '75': '75ms', '100': '100ms', '150': '150ms', '200': '200ms',
-      '300': '300ms', '500': '500ms', '700': '700ms', '1000': '1000ms',
-    }
-    const time = resolveTimeToken(parsed, delays)
-    return time !== undefined ? { 'animation-delay': time } : undefined
-  }
-}
-
-// Animation timing function
-export const animationTimingRule: UtilityRule = (parsed) => {
-  return ANIMATION_TIMING_VALUES[parsed.base] ? { 'animation-timing-function': ANIMATION_TIMING_VALUES[parsed.base] } : undefined
-}
+export const animationTimingRule: UtilityRule = parsed =>
+  setAll(['animation-timing-function'], parsed.utility === 'animate-ease' && parsed.arbitrary ? parsed.value : ANIMATION_TIMING_VALUES[parsed.base])
 
 export const transformsRules: UtilityRule[] = [
   transformRule,
@@ -436,20 +332,16 @@ export const transformsRules: UtilityRule[] = [
   skewRule,
   transformOriginRule,
   perspectiveRule,
-  perspectiveOriginRule,
   backfaceVisibilityRule,
   transformStyleRule,
   transitionPropertyRule,
   transitionBehaviorRule,
-  transitionDurationRule,
+  timeRule,
   transitionTimingRule,
-  transitionDelayRule,
   animationRule,
   animationPlayStateRule,
   animationDirectionRule,
   animationFillModeRule,
   animationIterationRule,
-  animationDurationRule,
-  animationDelayRule,
   animationTimingRule,
 ]
