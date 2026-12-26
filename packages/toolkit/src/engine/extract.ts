@@ -399,6 +399,17 @@ class Extractor {
     return ''
   }
 
+  /** The last character of the string or comment at `start`, or `start` when nothing closes it. */
+  private skip(text: string, start: number): number {
+    if (this.patience === 0)
+      return start
+    const end = text[start] === '/' ? commentEnd(text, start) : stringEnd(text, start)
+    // It took reading everything to find out that nothing closes it.
+    if (end === undefined && (text[start] !== '/' || text[start + 1] === '*'))
+      this.spend(text.length - start)
+    return end ?? start
+  }
+
   /** What closes the bracket at `open`, ignoring those in strings and comments. */
   private closing(text: string, open: number): number | undefined {
     const opener = text[open]
@@ -409,10 +420,10 @@ class Extractor {
       const character = text[i]
       if (character === '"' || character === '\'' || character === '`') {
         // An apostrophe in text is not a string.
-        i = stringEnd(text, i) ?? i
+        i = this.skip(text, i)
       }
       else if (character === '/') {
-        i = commentEnd(text, i) ?? i
+        i = this.skip(text, i)
       }
       else if (character === opener) {
         depth++
@@ -433,7 +444,7 @@ class Extractor {
     for (; i < content.length; i++) {
       const character = content[i]!
       if (character === '"' || character === '\'' || character === '`')
-        i = stringEnd(content, i) ?? i
+        i = this.skip(content, i)
       else if (character === '(' || character === '[' || character === '{')
         i = this.closing(content, i) ?? i
       else if (/[,;\n)\]}<>]/.test(character))
@@ -477,7 +488,7 @@ class Extractor {
           i = (text[i - 1] === '-' ? bracketEnd(text, i) : undefined) ?? i + 1
           break
         case '/':
-          i = (commentEnd(text, i) ?? i) + 1
+          i = this.skip(text, i) + 1
           break
         case '{':
         case ',': {

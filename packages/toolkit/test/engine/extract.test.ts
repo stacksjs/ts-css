@@ -89,7 +89,7 @@ describe('classes in code', () => {
   it('takes time in proportion to the size of a file', () => {
     // None of these brackets and quotes ever closes, so every one of them
     // could be looked for to the end.
-    for (const hostile of ['class={[(', 'cn(\'', 'class="{', 'class="<%', '`${{', 'class:a[', 'class=\\"', '<a tc-b="', '"/*'])
+    for (const hostile of ['class={[(', 'cn(\'', 'class="{', 'class="<%', '`${{', 'class:a[', 'class=\\"', '<a tc-b="', '"/*', 'cn(/* ', 'class={ /* ', 'cn(\'\\', 'className = \'\\'])
       expect(timed(() => extractClasses(hostile.repeat(40_000), { attributify: { enabled: true } }))).toBeLessThan(4000)
   })
 })
