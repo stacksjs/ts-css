@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
-import { computeUtilityRank, CSSGenerator } from '../../src/engine/generator'
+import { CSSGenerator } from '../../src/engine/generator'
+import { utilityRank } from '../../src/engine/order'
+import { parseClass } from '../../src/engine/parser'
 
 describe('CSSGenerator', () => {
   describe('Display utilities', () => {
@@ -1288,45 +1290,47 @@ describe('utility cascade ranking', () => {
  * could not hold its width against a greedy sibling, and collapsed to a few
  * pixels.
  *
- * Asserted against `computeUtilityRank` rather than through generated CSS on
+ * Asserted against `utilityRank` rather than through generated CSS on
  * purpose. Emitting an icon needs its `@iconify-json` collection installed,
  * and without one the icon produces no CSS at all — an ordering assertion
  * over `indexOf` then passes because the missing selector returns -1, which
  * is a green test that proves nothing.
  */
 describe('icon utility ranking', () => {
+  const rank = (className: string): number => utilityRank(parseClass(className))
+
   it('ranks an icon below a plain utility', () => {
-    expect(computeUtilityRank('.i-lucide-check')).toBeLessThan(computeUtilityRank('.w-5'))
-    expect(computeUtilityRank('.i-lucide-check')).toBeLessThan(computeUtilityRank('.block'))
-    expect(computeUtilityRank('.i-lucide-check')).toBeLessThan(computeUtilityRank('.bg-red-500'))
-    expect(computeUtilityRank('.i-lucide-check')).toBeLessThan(computeUtilityRank('.align-middle'))
+    expect(rank('i-lucide-check')).toBeLessThan(rank('w-5'))
+    expect(rank('i-lucide-check')).toBeLessThan(rank('block'))
+    expect(rank('i-lucide-check')).toBeLessThan(rank('bg-red-500'))
+    expect(rank('i-lucide-check')).toBeLessThan(rank('align-middle'))
   })
 
   it('ranks an icon below axis and side utilities', () => {
-    expect(computeUtilityRank('.i-lucide-check')).toBeLessThan(computeUtilityRank('.mx-auto'))
-    expect(computeUtilityRank('.i-lucide-check')).toBeLessThan(computeUtilityRank('.mt-2'))
+    expect(rank('i-lucide-check')).toBeLessThan(rank('mx-auto'))
+    expect(rank('i-lucide-check')).toBeLessThan(rank('mt-2'))
   })
 
   it('ranks a hyphenated collection the same as a single-segment one', () => {
-    expect(computeUtilityRank('.i-simple-icons-bluesky')).toBe(computeUtilityRank('.i-lucide-check'))
-    expect(computeUtilityRank('.i-material-symbols-home-outline')).toBe(computeUtilityRank('.i-lucide-check'))
+    expect(rank('i-simple-icons-bluesky')).toBe(rank('i-lucide-check'))
+    expect(rank('i-material-symbols-home-outline')).toBe(rank('i-lucide-check'))
   })
 
   it('ranks a variant-prefixed icon the same as a bare one', () => {
-    expect(computeUtilityRank(String.raw`.md\:i-lucide-check`)).toBe(computeUtilityRank('.i-lucide-check'))
-    expect(computeUtilityRank(String.raw`.dark\:i-lucide-check`)).toBe(computeUtilityRank('.i-lucide-check'))
+    expect(rank('md:i-lucide-check')).toBe(rank('i-lucide-check'))
+    expect(rank('dark:i-lucide-check')).toBe(rank('i-lucide-check'))
   })
 
-  // The ranker sees only a selector, so it must not read a utility as an icon
+  // The ranker goes by the name alone, so it must not read a utility as an icon
   // on the strength of a leading `i`.
   it('does not mistake a non-icon utility for an icon', () => {
-    for (const cls of ['.items-center', '.inset-x-0', '.inline-block', '.invisible', '.italic', '.isolate'])
-      expect(computeUtilityRank(cls)).toBeGreaterThanOrEqual(0)
+    for (const cls of ['items-center', 'inset-x-0', 'inline-block', 'invisible', 'italic', 'isolate'])
+      expect(rank(cls)).toBeGreaterThanOrEqual(0)
   })
 
   it('leaves the existing shorthand-before-axis order intact', () => {
-    expect(computeUtilityRank('.m-0')).toBeLessThan(computeUtilityRank('.mx-auto'))
-    expect(computeUtilityRank('.mx-auto')).toBeLessThan(computeUtilityRank('.mt-2'))
+    expect(rank('m-0')).toBeLessThan(rank('mx-auto'))
+    expect(rank('mx-auto')).toBeLessThan(rank('mt-2'))
   })
 })
 

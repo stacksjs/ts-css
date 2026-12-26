@@ -35,8 +35,10 @@ export interface ResolvedUtility {
    * make `1rem !important` unreadable as a length.
    */
   properties: Record<string, string>
-  /** The at-rule wrapping the rule, for a responsive or feature variant. */
+  /** The at-rules around the rule, for a responsive or feature variant, in one string. */
   mediaQuery?: string
+  /** The same at-rules one by one, outermost first. All of them have to hold. */
+  atRules?: string[]
   /** A descendant the rule targets rather than the element: `space-x-*`. */
   childSelector?: string
   /** Whether the class was written with `!`. */
@@ -72,7 +74,7 @@ export function resolveUtility(className: string, generator: CSSGenerator): Reso
   return rules.map(rule => ({
     variants: [...parsed.variants],
     properties: withoutImportant(rule.properties),
-    ...(rule.mediaQuery ? { mediaQuery: rule.mediaQuery } : {}),
+    ...(rule.mediaQuery ? { mediaQuery: rule.mediaQuery, atRules: rule.atRules } : {}),
     ...(rule.childSelector ? { childSelector: rule.childSelector } : {}),
     important: parsed.important,
   }))
