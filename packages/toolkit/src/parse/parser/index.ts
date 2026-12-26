@@ -42,9 +42,10 @@ import type {
   UrlNode,
   Value,
 } from '../types'
+import type { ListItem } from '../list'
 import { CssList } from '../list'
 import type { Token } from '../tokenizer'
-import { decodeName, decodeString, Tokenizer, TokenType } from '../tokenizer'
+import { completeSource, decodeString, Tokenizer, TokenType } from '../tokenizer'
 
 interface ParserState {
   source: string
@@ -71,12 +72,14 @@ interface ParserState {
   // eslint-disable-next-line pickier/no-unused-vars
   onParseError?: (error: SyntaxError, fallbackNode: CssNode) => void
   tokenizer: Tokenizer
+  /** The selector being parsed has something in it that no selector has. */
+  malformed: boolean
 }
 
-function makeState(source: string, options: ParseOptions): ParserState {
-  const tokenizer = new Tokenizer(source)
+function makeState(input: string, options: ParseOptions): ParserState {
+  const tokenizer = completeSource(new Tokenizer(input))
   return {
-    source,
+    source: tokenizer.source,
     types: tokenizer.types,
     starts: tokenizer.starts,
     ends: tokenizer.ends,
@@ -91,6 +94,7 @@ function makeState(source: string, options: ParseOptions): ParserState {
     parseRulePrelude: options.parseRulePrelude ?? true,
     onParseError: options.onParseError,
     tokenizer,
+    malformed: false,
   }
 }
 
@@ -168,6 +172,23 @@ function emptyLoc(s: ParserState): CssLocation | null {
 
 function rawNode(value: string, start: Token, end: Token, s: ParserState): Raw {
   return { type: 'Raw', value, loc: loc(s, start, end) }
+}
+
+/** The source of some tokens, without the space around them. */
+function textOf(s: ParserState, start: number, end: number): string {
+  while (end > start && (s.types[end - 1] === TokenType.WhiteSpace || s.types[end - 1] === TokenType.Comment))
+    end--
+  if (end === start)
+    return ''
+  return s.source.slice(s.starts[start]!, s.ends[end - 1]!) + lineEnd(s.source, s.types[end - 1]!, s.starts[end - 1]!)
+}
+
+/**
+ * The line break that has to follow a token: without it, a string that
+ * nothing closes would go on, and a backslash would escape what comes next.
+ */
+function lineEnd(source: string, type: TokenType, start: number): string {
+  return type === TokenType.BadString || (type === TokenType.Delim && source[start] === '\\') ? '\n' : ''
 }
 
 function newList<T>(): CssList<T> {
@@ -263,18 +284,9 @@ function parseStyleSheet(s: ParserState): StyleSheet {
         children.appendData(at)
       continue
     }
-    // Top-level safety: a stray `}` (mismatched braces in malformed input)
-    // would otherwise let parseRule return without advancing — guard against
-    // the infinite loop here rather than embedding the check inside parseRule.
-    if (t === TokenType.RightCurlyBracket) {
-      s.pos++
-      continue
-    }
-    const before = s.pos
-    const r = parseRule(s)
-    children.appendData(r)
-    if (s.pos === before)
-      s.pos++
+    // Anything else starts a rule, even a stray `}` or `;`: browsers read it
+    // as part of the selector, and ignore the rule.
+    children.appendData(parseRule(s))
   }
   const lastIdx = s.end - 1
   const endTok: Token = lastIdx >= 0
@@ -306,19 +318,19 @@ function parseAtrule(s: ParserState): Atrule | null {
   let preludeEndPos = preludeStartPos
   while (scanPos < tend) {
     const t = types[scanPos]!
-    if (t === TokenType.EOF || t === TokenType.Semicolon || t === TokenType.LeftCurlyBracket)
+    // `}` ends the block around an at-rule without a semicolon: `a{@apply b}`.
+    if (t === TokenType.EOF || t === TokenType.Semicolon || t === TokenType.LeftCurlyBracket || t === TokenType.RightCurlyBracket)
       break
+    scanPos = skipComponent(s, scanPos)
     if (t !== TokenType.WhiteSpace && t !== TokenType.Comment)
-      preludeEndPos = scanPos + 1
-    scanPos++
+      preludeEndPos = scanPos
   }
 
   let prelude: AtrulePrelude | Raw | null = null
   if (preludeEndPos > preludeStartPos) {
-    const preludeStartByte = s.starts[preludeStartPos]!
     const preludeEndByte = s.ends[preludeEndPos - 1]!
     const preludeEndTok: Token = { type: types[preludeEndPos - 1]! as TokenType, start: s.starts[preludeEndPos - 1]!, end: preludeEndByte }
-    const raw = s.source.slice(preludeStartByte, preludeEndByte).trim()
+    const raw = textOf(s, preludeStartPos, preludeEndPos)
     if (raw.length > 0) {
       if (s.parseAtrulePrelude) {
         try {
@@ -368,7 +380,7 @@ function parseAtrule(s: ParserState): Atrule | null {
     consume(s)
   }
   else if (peekType(s) === TokenType.LeftCurlyBracket) {
-    block = parseBlock(s, AT_RULES_WITH_NESTED_RULES.has(name))
+    block = parseBlock(s)
   }
 
   return { type: 'Atrule', name, prelude, block, loc: loc(s, startTok, peek(s)) }
@@ -380,28 +392,6 @@ function parseAtrule(s: ParserState): Atrule | null {
  */
 const SELECTOR_LIST_PSEUDOS_PARSE: ReadonlySet<string> = new Set([
   'is', 'not', 'where', 'has', 'matches', '-moz-any', '-webkit-any',
-])
-
-/**
- * At-rules whose block contains nested *rules* (selector { … }), as
- * opposed to direct declarations. Used to switch parser mode inside the
- * block. Lives here (not on _collections) because it's a parser concern.
- */
-// eslint-disable-next-line pickier/no-unused-vars
-const AT_RULES_WITH_NESTED_RULES: ReadonlySet<string> = new Set([
-  'media',
-  'supports',
-  'document',
-  'layer',
-  'container',
-  'scope',
-  'starting-style',
-  '-moz-document',
-  // keyframes — children are rules with `from` / `to` / `50%` preludes
-  'keyframes',
-  '-webkit-keyframes',
-  '-moz-keyframes',
-  '-o-keyframes',
 ])
 
 function parseAtrulePreludeContext(s: ParserState): AtrulePrelude {
@@ -422,36 +412,43 @@ function parseAtrulePreludeContext(s: ParserState): AtrulePrelude {
 
 // ----- rule -----
 
-function parseRule(s: ParserState): Rule {
+function parseRule(s: ParserState): Rule | SelectorList | Raw {
   const startTok = peek(s)
 
-  let prelude: SelectorList | Raw
+  let prelude: SelectorList | Raw | null = null
   if (s.parseRulePrelude) {
-    // Parse the selector list straight from the existing token stream —
-    // `parseSelectorList` stops at `,`-terminated boundaries internally and
-    // at the leading `{` of the block, so no re-tokenization is needed.
+    // Parse the selector list straight from the existing token stream. It
+    // ends at the `{` of the block, unless something in it is no selector.
+    const start = s.pos
+    s.malformed = false
     prelude = parseSelectorList(s)
+    skipWhitespace(s)
+    if (s.malformed || peekType(s) !== TokenType.LeftCurlyBracket) {
+      prelude = null
+      s.pos = start
+    }
   }
-  else {
-    // Raw fallback: collect tokens up to `{` and slice the text.
+  if (prelude === null) {
+    // Collect tokens up to `{` and keep the text.
+    const start = s.pos
     const preludeStart = peek(s)
-    let preludeEnd = preludeStart
     while (peekType(s) !== TokenType.EOF && peekType(s) !== TokenType.LeftCurlyBracket)
-      preludeEnd = consume(s)
-    const preludeText = s.source.slice(preludeStart.start, preludeEnd.end).trim()
-    prelude = rawNode(preludeText, preludeStart, preludeEnd, s)
+      s.pos = skipComponent(s, s.pos)
+    prelude = rawNode(textOf(s, start, s.pos), preludeStart, s.pos > start ? tokenAt(s, s.pos - 1) : preludeStart, s)
+    if (s.parseRulePrelude)
+      reportError(s, 'Expected a selector', preludeStart, prelude)
   }
+  // Text without a block is no rule.
+  if (peekType(s) !== TokenType.LeftCurlyBracket)
+    return prelude
 
-  // Rules support CSS Nesting (`.foo { color: red; & .bar { color: blue } }`)
-  // — `allowNested` flips on the lookahead that distinguishes a nested
-  // rule from a declaration with the same opening tokens.
-  const block = parseBlock(s, true)
+  const block = parseBlock(s)
   return { type: 'Rule', prelude, block, loc: loc(s, startTok, peek(s)) }
 }
 
 // ----- block -----
 
-function parseBlock(s: ParserState, allowNested: boolean = false): Block {
+function parseBlock(s: ParserState): Block {
   const startTok = peek(s)
   if (peekType(s) !== TokenType.LeftCurlyBracket)
     return { type: 'Block', children: newList<CssNode>(), loc: emptyLoc(s) }
@@ -463,7 +460,7 @@ function parseBlock(s: ParserState, allowNested: boolean = false): Block {
     const t = types[s.pos]!
     if (t === TokenType.RightCurlyBracket || t === TokenType.EOF)
       break
-    if (t === TokenType.WhiteSpace) {
+    if (t === TokenType.WhiteSpace || t === TokenType.Semicolon) {
       s.pos++
       continue
     }
@@ -479,7 +476,7 @@ function parseBlock(s: ParserState, allowNested: boolean = false): Block {
         children.appendData(at)
       continue
     }
-    if (allowNested && lookahead(s, isCurlyAheadBeforeSemicolon)) {
+    if (!isCustomProperty(s) && lookahead(s, isCurlyAheadBeforeSemicolon)) {
       const r = parseRule(s)
       children.appendData(r)
       continue
@@ -502,16 +499,46 @@ function lookahead(s: ParserState, predicate: (s: ParserState) => boolean): bool
   return r
 }
 
+/** Whether a declaration such as `--x: { a: b }` is next, which is no rule. */
+function isCustomProperty(s: ParserState): boolean {
+  if (s.types[s.pos] !== TokenType.Ident || !s.source.startsWith('--', s.starts[s.pos]))
+    return false
+  let next = s.pos + 1
+  while (next < s.end && s.types[next] === TokenType.WhiteSpace)
+    next++
+  return next < s.end && s.types[next] === TokenType.Colon
+}
+
+/** The position after the token at `pos`, or after the brackets it opens. */
+function skipComponent(s: ParserState, pos: number): number {
+  const closers: TokenType[] = []
+  while (pos < s.end) {
+    const type = s.types[pos]! as TokenType
+    if (type === TokenType.EOF)
+      return pos
+    if (type === TokenType.Function || type === TokenType.LeftParenthesis)
+      closers.push(TokenType.RightParenthesis)
+    else if (type === TokenType.LeftSquareBracket)
+      closers.push(TokenType.RightSquareBracket)
+    else if (type === TokenType.LeftCurlyBracket)
+      closers.push(TokenType.RightCurlyBracket)
+    else if (type === closers[closers.length - 1])
+      closers.pop()
+    pos++
+    if (closers.length === 0)
+      break
+  }
+  return pos
+}
+
 function isCurlyAheadBeforeSemicolon(s: ParserState): boolean {
-  const types = s.types
-  const end = s.end
-  while (s.pos < end) {
-    const t = types[s.pos]!
+  while (s.pos < s.end) {
+    const t = s.types[s.pos]!
     if (t === TokenType.LeftCurlyBracket)
       return true
     if (t === TokenType.Semicolon || t === TokenType.RightCurlyBracket || t === TokenType.EOF)
       return false
-    s.pos++
+    s.pos = skipComponent(s, s.pos)
   }
   return false
 }
@@ -552,43 +579,34 @@ function parseDeclarationList(s: ParserState): DeclarationList {
 
 // ----- declaration -----
 
+/** Move to the end of a declaration that is none. */
+function skipDeclaration(s: ParserState): void {
+  while (s.pos < s.end) {
+    const t = s.types[s.pos]!
+    if (t === TokenType.EOF || t === TokenType.Semicolon || t === TokenType.RightCurlyBracket)
+      break
+    s.pos = skipComponent(s, s.pos)
+  }
+}
+
 function parseDeclaration(s: ParserState): Declaration | null {
   skipWhitespace(s)
   const startTok = peek(s)
-  if (startTok.type !== TokenType.Ident && startTok.type !== TokenType.Hash && !(startTok.type === TokenType.Delim && s.source[startTok.start] === '*' && s.source[startTok.start + 1] === ' ')) {
-    if (startTok.type === TokenType.Delim && s.source[startTok.start] === '*') {
-      // ie *property
-      s.pos++
-    }
-    else {
-      reportError(s, `Expected property name`, startTok, { type: 'Raw', value: '', loc: null })
-      const types = s.types
-      const end = s.end
-      while (s.pos < end) {
-        const t = types[s.pos]!
-        if (t === TokenType.EOF || t === TokenType.Semicolon || t === TokenType.RightCurlyBracket)
-          break
-        s.pos++
-      }
-      return null
-    }
+  // `*zoom`, `$x` and the like: names only some browsers or tools read.
+  if (startTok.type === TokenType.Delim && '*$&+/'.includes(s.source[startTok.start]!) && s.starts[s.pos + 1] === startTok.end)
+    s.pos++
+  if (peekType(s) !== TokenType.Ident && peekType(s) !== TokenType.Hash) {
+    reportError(s, 'Expected property name', startTok, { type: 'Raw', value: '', loc: null })
+    skipDeclaration(s)
+    return null
   }
-  const propStart = s.starts[s.pos]!
-  const propEnd = s.ends[s.pos]!
+  const property = s.source.slice(startTok.start, s.ends[s.pos]!)
   s.pos++
-  const property = s.source.slice(propStart, propEnd)
 
   skipWhitespaceOnly(s)
   if (peekType(s) !== TokenType.Colon) {
     reportError(s, `Expected ':' after property "${property}"`, peek(s), { type: 'Raw', value: '', loc: null })
-    const types = s.types
-    const end = s.end
-    while (s.pos < end) {
-      const t = types[s.pos]!
-      if (t === TokenType.EOF || t === TokenType.Semicolon || t === TokenType.RightCurlyBracket)
-        break
-      s.pos++
-    }
+    skipDeclaration(s)
     return null
   }
   s.pos++ // :
@@ -608,7 +626,6 @@ function parseDeclaration(s: ParserState): Declaration | null {
   let scanPos = valueStartPos
   let lastNonWsPos = valueStartPos
   let importantIdentPos = -1
-  let bangPos = -1
   while (scanPos < tend) {
     const t = types[scanPos]!
     if (t === TokenType.EOF || t === TokenType.Semicolon || t === TokenType.RightCurlyBracket)
@@ -631,22 +648,20 @@ function parseDeclaration(s: ParserState): Declaration | null {
           && (s.source.charCodeAt(ts + 6) | 32) === 97
           && (s.source.charCodeAt(ts + 7) | 32) === 110
           && (s.source.charCodeAt(ts + 8) | 32) === 116) {
-          bangPos = scanPos
           importantIdentPos = look
           scanPos = look + 1
           continue
         }
       }
     }
+    scanPos = skipComponent(s, scanPos)
     if (t !== TokenType.WhiteSpace && t !== TokenType.Comment)
-      lastNonWsPos = scanPos + 1
-    scanPos++
+      lastNonWsPos = scanPos
   }
 
   // The value range, parser-relative: [valueStartPos, valueEndPos).
   // `lastNonWsPos` already excludes both the trailing whitespace AND the
   // !important suffix because we don't update it inside the bang branch.
-  void bangPos
   const valueEndPos = lastNonWsPos
   const importantTok: Token | null = importantIdentPos >= 0
     ? { type: TokenType.Ident, start: starts[importantIdentPos]!, end: s.ends[importantIdentPos]! }
@@ -666,8 +681,7 @@ function parseDeclaration(s: ParserState): Declaration | null {
     : valueStartTok
 
   if ((isCustom && !s.parseCustomProperty) || !s.parseValue) {
-    const valueText = s.source.slice(valueStartByte, valueEndByte).trim()
-    value = { type: 'Raw', value: valueText, loc: loc(s, valueStartTok, valueEndTok) }
+    value = { type: 'Raw', value: textOf(s, valueStartPos, valueEndPos), loc: loc(s, valueStartTok, valueEndTok) }
   }
   else if (valueEndPos === valueStartPos) {
     value = { type: 'Value', children: newList<CssNode>(), loc: loc(s, valueStartTok, valueEndTok) }
@@ -705,11 +719,7 @@ function parseValue(s: ParserState): Value {
 function parseValueChildren(s: ParserState): Value {
   const startTok = peek(s)
   const children = newList<CssNode>()
-  while (peekType(s) !== TokenType.EOF
-    && peekType(s) !== TokenType.Semicolon
-    && peekType(s) !== TokenType.RightCurlyBracket
-    && peekType(s) !== TokenType.RightParenthesis
-    && peekType(s) !== TokenType.RightSquareBracket) {
+  while (peekType(s) !== TokenType.EOF) {
     const node = parseValueChild(s)
     if (node)
       children.appendData(node)
@@ -732,44 +742,43 @@ function promoteRatiosDeep(list: CssList<CssNode>): void {
 
 /**
  * Walk a children list and promote `Number / Number` sequences (with
- * optional WhiteSpace around the slash) into a single `Ratio` node.
- * Mirrors css-tree's handling of `aspect-ratio: 16/9`.
+ * optional WhiteSpace around the slash) into a single `Ratio` node, as in
+ * `aspect-ratio: 16/9`. Longer sequences, as in `grid-area: 1/2/3/4`, are
+ * no ratio.
  */
 function promoteRatios(list: CssList<CssNode>): void {
+  let afterSlash = false
   let cur = list.head
   while (cur) {
-    if (cur.data.type === 'Number') {
-      // skip whitespace
-      let slashItem = cur.next
-      while (slashItem && slashItem.data.type === 'WhiteSpace')
-        slashItem = slashItem.next
-      if (slashItem && slashItem.data.type === 'Operator' && (slashItem.data as { value: string }).value === '/') {
-        let rightItem = slashItem.next
-        while (rightItem && rightItem.data.type === 'WhiteSpace')
-          rightItem = rightItem.next
-        if (rightItem && rightItem.data.type === 'Number') {
-          // Build Ratio and splice it in.
-          const ratio: CssNode = {
-            type: 'Ratio',
-            left: cur.data as any,
-            right: rightItem.data as any,
-            loc: null,
-          }
-          // Remove items between cur (exclusive end) and rightItem (inclusive)
-          let toRemove = cur.next
-          while (toRemove && toRemove !== rightItem.next) {
-            const nxt = toRemove.next
-            list.remove(toRemove)
-            toRemove = nxt
-          }
-          list.replace(cur, list.createItem(ratio))
-          cur = list.head // restart — list pointer changed
-          continue
-        }
+    const node = cur.data
+    const slash = node.type === 'Number' && !afterSlash ? nextSolid(cur) : null
+    const right = slash && isSlash(slash.data) ? nextSolid(slash) : null
+    if (node.type === 'Number' && right?.data.type === 'Number') {
+      const after = nextSolid(right)
+      if (!after || !isSlash(after.data)) {
+        const ratio = list.createItem({ type: 'Ratio', left: node, right: right.data, loc: null })
+        while (cur.next !== right)
+          list.remove(cur.next!)
+        list.remove(right)
+        list.replace(cur, ratio)
+        cur = ratio
       }
     }
+    if (node.type !== 'WhiteSpace')
+      afterSlash = isSlash(node)
     cur = cur.next
   }
+}
+
+function nextSolid(item: ListItem<CssNode>): ListItem<CssNode> | null {
+  let next = item.next
+  while (next && next.data.type === 'WhiteSpace')
+    next = next.next
+  return next
+}
+
+function isSlash(node: CssNode): boolean {
+  return node.type === 'Operator' && node.value === '/'
 }
 
 function parseValueChild(s: ParserState): CssNode | null {
@@ -846,7 +855,7 @@ function parseValueChild(s: ParserState): CssNode | null {
     }
     case TokenType.Ident: {
       s.pos++
-      return { type: 'Identifier', name: decodeName(src, tstart, tend), loc: s.positions ? locRange(s, tstart, tend) : null }
+      return { type: 'Identifier', name: src.slice(tstart, tend), loc: s.positions ? locRange(s, tstart, tend) : null }
     }
     case TokenType.String: {
       s.pos++
@@ -854,6 +863,10 @@ function parseValueChild(s: ParserState): CssNode | null {
       const closesProperly = tend - tstart >= 2 && src.charCodeAt(tend - 1) === src.charCodeAt(tstart)
       const innerEnd = closesProperly ? tend - 1 : tend
       const value = decodeString(src, innerStart, innerEnd)
+      // `"\\e900"` means the same as the character, but survives a server
+      // that says nothing about the encoding.
+      if (closesProperly && value.length !== innerEnd - innerStart)
+        return { type: 'String', value, raw: src.slice(tstart, tend), loc: s.positions ? locRange(s, tstart, tend) : null }
       return { type: 'String', value, loc: s.positions ? locRange(s, tstart, tend) : null }
     }
     case TokenType.Url: {
@@ -865,18 +878,7 @@ function parseValueChild(s: ParserState): CssNode | null {
       let b = tend
       if (b > a && src.charCodeAt(b - 1) === 41 /* ) */) b--
       while (b > a && isWhitespaceCode(src.charCodeAt(b - 1))) b--
-      let value: string
-      if (b - a >= 2) {
-        const q0 = src.charCodeAt(a)
-        const q1 = src.charCodeAt(b - 1)
-        if ((q0 === 34 || q0 === 39) && q0 === q1)
-          value = src.slice(a + 1, b - 1)
-        else
-          value = src.slice(a, b)
-      }
-      else {
-        value = src.slice(a, b)
-      }
+      const value = decodeString(src, a, b)
       return { type: 'Url', value, loc: s.positions ? locRange(s, tstart, tend) : null }
     }
     case TokenType.Hash: {
@@ -936,7 +938,7 @@ function parseValueChild(s: ParserState): CssNode | null {
     case TokenType.BadString:
     case TokenType.BadUrl: {
       s.pos++
-      return { type: 'Raw', value: src.slice(tstart, tend), loc: s.positions ? locRange(s, tstart, tend) : null }
+      return { type: 'Raw', value: src.slice(tstart, tend) + lineEnd(src, ttype, tstart), loc: s.positions ? locRange(s, tstart, tend) : null }
     }
   }
   s.pos++
@@ -981,11 +983,7 @@ function locRange(s: ParserState, startByte: number, endByte: number): CssLocati
 
 function parseFunction(s: ParserState): CssNode {
   const startTok = consume(s) // function token (including `(`)
-  // Fast path: scan for any uppercase ASCII before allocating a lower-case
-  // copy. Most function names in real stylesheets (`rgb`, `var`, `calc`,
-  // `linear-gradient`, …) are already lowercase, so the scan-with-no-upper
-  // path saves the `.toLowerCase()` allocation per Function token.
-  const name = lowerIfNeeded(s.source, startTok.start, startTok.end - 1)
+  const name = s.source.slice(startTok.start, startTok.end - 1)
   const children = newList<CssNode>()
   while (peekType(s) !== TokenType.EOF && peekType(s) !== TokenType.RightParenthesis) {
     const node = parseValueChild(s)
@@ -995,13 +993,12 @@ function parseFunction(s: ParserState): CssNode {
   if (peekType(s) === TokenType.RightParenthesis)
     consume(s)
 
-  // Normalise url("…") / url('…') into a Url node (matches css-tree shape).
-  // Walk the linked list directly — avoids the `toArray()` allocation.
-  if (name === 'url') {
-    for (let cur: any = children.head; cur != null; cur = cur.next) {
-      if (cur.data.type === 'String')
-        return { type: 'Url', value: (cur.data as any).value, loc: loc(s, startTok, peek(s)) } as UrlNode
-    }
+  // `url("…")` is a Url node (matches css-tree shape), unless it has more
+  // than a string in it.
+  if (name.length === 3 && name.toLowerCase() === 'url') {
+    const solid = children.filter(child => child.type !== 'WhiteSpace' && child.type !== 'Comment')
+    if (solid.head && solid.head === solid.tail && solid.head.data.type === 'String')
+      return { type: 'Url', value: solid.head.data.value, loc: loc(s, startTok, peek(s)) } as UrlNode
   }
 
   return { type: 'Function', name, children, loc: loc(s, startTok, peek(s)) }
@@ -1030,15 +1027,17 @@ function parseSelectorList(s: ParserState): SelectorList {
     if (peekType(s) === TokenType.EOF || peekType(s) === TokenType.LeftCurlyBracket)
       break
     const sel = parseSelector(s)
-    // Skip empty selectors entirely — these arise from malformed input
-    // like `,, .a {}` where parseSelector hits a `,` without finding any
-    // segment. Adding them would surface as `Rule.prelude.children: [{},…]`
-    // and break round-trips downstream.
-    if ((sel.children as any).head !== null)
+    // Browsers ignore a rule with an empty selector, as in `,, .a {}`.
+    if (sel.children.head !== null)
       children.appendData(sel)
+    else
+      s.malformed = true
     skipWhitespace(s)
     if (peekType(s) === TokenType.Comma) {
       consume(s)
+      skipWhitespace(s)
+      if (peekType(s) === TokenType.EOF || peekType(s) === TokenType.LeftCurlyBracket)
+        s.malformed = true
       continue
     }
     break
@@ -1054,8 +1053,12 @@ function parseSelector(s: ParserState): Selector {
     && peekType(s) !== TokenType.Comma
     && peekType(s) !== TokenType.LeftCurlyBracket) {
     const t = peek(s)
-    if (t.type === TokenType.WhiteSpace) {
+    if (t.type === TokenType.Comment) {
       consume(s)
+      continue
+    }
+    if (t.type === TokenType.WhiteSpace) {
+      skipWhitespace(s)
       // descendant combinator only between segments — and only when the
       // next token isn't itself a combinator (`>`/`+`/`~` or `||`).
       if (!lastWasCombinator
@@ -1097,8 +1100,13 @@ function parseSelector(s: ParserState): Selector {
       continue
     }
     const seg = parseSelectorSegment(s)
-    if (!seg)
+    if (!seg) {
+      s.malformed = true
       break
+    }
+    // A name of an element can only come first: `.a/**/b` is no selector.
+    if (seg.type === 'TypeSelector' && children.tail && children.tail.data.type !== 'Combinator')
+      s.malformed = true
     children.appendData(seg)
     lastWasCombinator = false
   }
@@ -1106,8 +1114,11 @@ function parseSelector(s: ParserState): Selector {
   // selector ended before another segment arrived. Strip it so the AST
   // doesn't carry a phantom `Combinator` that round-trips to extra
   // whitespace at the end of the rule prelude.
-  while (children.tail && (children.tail.data as CssNode).type === 'Combinator')
+  while (children.tail && children.tail.data.type === 'Combinator') {
+    if (children.tail.data.name !== ' ')
+      s.malformed = true
     children.remove(children.tail)
+  }
   return { type: 'Selector', children, loc: loc(s, startTok, peek(s)) }
 }
 
@@ -1133,38 +1144,8 @@ function isColumnCombinator(s: ParserState): boolean {
 function parseSelectorSegment(s: ParserState): CssNode | null {
   const t = peek(s)
   switch (t.type) {
-    case TokenType.Ident: {
-      consume(s)
-      // Namespace prefix? `svg|circle` → TypeSelector(name="svg|circle").
-      // We keep the prefix as part of the name (matches css-tree shape).
-      // Skip when the trailing `|` is part of `||` (column combinator) or
-      // `|=` (attribute hyphen-match) — neither is a namespace separator.
-      if (peekType(s) === TokenType.Delim && s.source[peek(s).start] === '|'
-        && s.source[peek(s).start + 1] !== '='
-        && !(s.types[s.pos + 1] === TokenType.Delim && s.source.charCodeAt(s.starts[s.pos + 1]!) === 124)) {
-        consume(s)
-        if (peekType(s) === TokenType.Ident) {
-          const local = consume(s)
-          const node: TypeSelector = {
-            type: 'TypeSelector',
-            name: `${tokenSlice(s, t)}|${tokenSlice(s, local)}`,
-            loc: loc(s, t, local),
-          }
-          return node
-        }
-        if (peekType(s) === TokenType.Delim && s.source[peek(s).start] === '*') {
-          const star = consume(s)
-          const node: TypeSelector = {
-            type: 'TypeSelector',
-            name: `${tokenSlice(s, t)}|*`,
-            loc: loc(s, t, star),
-          }
-          return node
-        }
-      }
-      const node: TypeSelector = { type: 'TypeSelector', name: tokenSlice(s, t), loc: loc(s, t, t) }
-      return node
-    }
+    case TokenType.Ident:
+      return parseTypeSelector(s)
     // `@keyframes` rule preludes (`0%`, `100%`) parse as Percentage tokens.
     // Treat them as a TypeSelector so the round-trip preserves the literal.
     case TokenType.Percentage: {
@@ -1179,11 +1160,8 @@ function parseSelectorSegment(s: ParserState): CssNode | null {
     }
     case TokenType.Delim: {
       const ch = s.source[t.start]!
-      if (ch === '*') {
-        consume(s)
-        const node: TypeSelector = { type: 'TypeSelector', name: '*', loc: loc(s, t, t) }
-        return node
-      }
+      if (ch === '*' || ch === '|')
+        return parseTypeSelector(s)
       if (ch === '.') {
         consume(s)
         if (peekType(s) === TokenType.Ident) {
@@ -1219,6 +1197,38 @@ function parseSelectorSegment(s: ParserState): CssNode | null {
   return null
 }
 
+/** `a`, `*`, `svg|a`, `*|*` or `|a`. */
+function parseTypeSelector(s: ParserState): TypeSelector | null {
+  const startTok = peek(s)
+  const name = consumeQualifiedName(s, true)
+  if (name === null)
+    return null
+  return { type: 'TypeSelector', name, loc: loc(s, startTok, tokenAt(s, s.pos - 1)) }
+}
+
+function tokenAt(s: ParserState, i: number): Token {
+  return { type: s.types[i]! as TokenType, start: s.starts[i]!, end: s.ends[i]! }
+}
+
+function isDelim(s: ParserState, pos: number, char: string): boolean {
+  return pos < s.end && s.types[pos] === TokenType.Delim && s.source[s.starts[pos]!] === char
+}
+
+/** A name with its namespace; `*` in place of the name if `star` allows it. */
+function consumeQualifiedName(s: ParserState, star: boolean): string | null {
+  const start = s.pos
+  // Not the `||` between columns, nor the `|=` of an attribute.
+  const bar = isDelim(s, start, '|') ? start : start + 1
+  let last = start
+  if (isDelim(s, bar, '|') && !isDelim(s, bar + 1, '|') && !isDelim(s, bar + 1, '='))
+    last = bar + 1
+  const isName = (pos: number, allowStar: boolean): boolean => pos < s.end && (s.types[pos] === TokenType.Ident || (allowStar && isDelim(s, pos, '*')))
+  if (!isName(last, star) || (last !== start && bar !== start && !isName(start, true)))
+    return null
+  s.pos = last + 1
+  return s.source.slice(s.starts[start]!, s.ends[last]!)
+}
+
 function parsePseudo(s: ParserState, isElement: boolean, startTok: Token): PseudoClassSelector | PseudoElementSelector | null {
   const t = peek(s)
   if (t.type === TokenType.Ident) {
@@ -1237,28 +1247,18 @@ function parsePseudo(s: ParserState, isElement: boolean, startTok: Token): Pseud
     // Pseudo-classes that take a selector list re-parse their argument.
     const isSelectorListPseudo = !isElement && SELECTOR_LIST_PSEUDOS_PARSE.has(name)
     if (isSelectorListPseudo) {
-      // Slurp the argument tokens up to the matching `)` and re-parse them.
-      const argStart = peek(s)
-      let argEnd = argStart
-      let depth = 1
-      while (peekType(s) !== TokenType.EOF && depth > 0) {
-        if (peekType(s) === TokenType.LeftParenthesis || peekType(s) === TokenType.Function)
-          depth++
-        else if (peekType(s) === TokenType.RightParenthesis) {
-          depth--
-          if (depth === 0)
-            break
-        }
-        argEnd = consume(s)
-      }
-      if (peekType(s) === TokenType.RightParenthesis)
-        consume(s)
-      const inner = s.source.slice(argStart.start, argEnd.end).trim()
-      if (inner.length > 0) {
-        const sub = makeState(inner, { positions: false })
-        const list = parseSelectorList(sub)
+      // Read the argument as if it were all there is.
+      const savedEnd = s.end
+      const close = skipComponent(s, s.pos - 1)
+      const closed = s.types[close - 1] === TokenType.RightParenthesis
+      s.end = closed ? close - 1 : close
+      const list = parseSelectorList(s)
+      if (peekType(s) !== TokenType.EOF)
+        s.malformed = true
+      if (list.children.head)
         children.appendData(list)
-      }
+      s.pos = close
+      s.end = savedEnd
     }
     else {
       while (peekType(s) !== TokenType.EOF && peekType(s) !== TokenType.RightParenthesis) {
@@ -1284,10 +1284,10 @@ function parseAttribute(s: ParserState): AttributeSelector | null {
   const startTok = consume(s) // [
   skipWhitespace(s)
   const nameTok = peek(s)
-  if (nameTok.type !== TokenType.Ident)
+  const fullName = consumeQualifiedName(s, false)
+  if (fullName === null)
     return null
-  consume(s)
-  const name: Identifier = { type: 'Identifier', name: tokenSlice(s, nameTok), loc: loc(s, nameTok, nameTok) }
+  const name: Identifier = { type: 'Identifier', name: fullName, loc: loc(s, nameTok, tokenAt(s, s.pos - 1)) }
   skipWhitespace(s)
   let matcher: string | null = null
   let value: StringNode | Identifier | null = null
@@ -1321,6 +1321,8 @@ function parseAttribute(s: ParserState): AttributeSelector | null {
       consume(s)
       value = { type: 'Identifier', name: tokenSlice(s, v), loc: loc(s, v, v) }
     }
+    if (!matcher || !value)
+      return null
     skipWhitespace(s)
     const flagTok = peek(s)
     if (flagTok.type === TokenType.Ident) {
@@ -1329,10 +1331,9 @@ function parseAttribute(s: ParserState): AttributeSelector | null {
     }
   }
   skipWhitespace(s)
-  let endTok = peek(s)
-  if (peekType(s) === TokenType.RightSquareBracket) {
-    endTok = consume(s)
-  }
+  if (peekType(s) !== TokenType.RightSquareBracket)
+    return null
+  const endTok = consume(s)
   return { type: 'AttributeSelector', name, matcher, value, flags, loc: loc(s, startTok, endTok) }
 }
 

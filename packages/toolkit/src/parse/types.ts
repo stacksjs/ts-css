@@ -201,6 +201,8 @@ export interface DimensionNode extends BaseNode {
 export interface StringNode extends BaseNode {
   type: 'String'
   value: string
+  /** The string as written, with its quotes, where that differs from `value`. */
+  raw?: string
 }
 
 export interface UrlNode extends BaseNode {

@@ -209,8 +209,9 @@ export class Tokenizer {
 
   private tokenize(): void {
     const src = this.source
-    let i = 0
     const len = src.length
+    // A byte order mark says how the file is encoded, and is no part of it.
+    let i = src.charCodeAt(0) === 0xFEFF ? 1 : 0
 
     while (i < len) {
       const c1 = src.charCodeAt(i)
@@ -570,6 +571,78 @@ export class Tokenizer {
     const lineStart = ls[lo]!
     return { line: lo + 1, column: offset - lineStart + 1 }
   }
+}
+
+/**
+ * `tokenizer`, with everything closed that is still open where its source
+ * ends, the way a browser reads it.
+ */
+export function completeSource(tokenizer: Tokenizer): Tokenizer {
+  const { source, types, starts, count } = tokenizer
+  const open: string[] = []
+  for (let i = 0; i < count; i++) {
+    const closer = open[open.length - 1]
+    switch (types[i]! as TokenType) {
+      case TokenType.Function:
+      case TokenType.LeftParenthesis:
+        open.push(')')
+        break
+      case TokenType.LeftSquareBracket:
+        open.push(']')
+        break
+      case TokenType.LeftCurlyBracket:
+        open.push('}')
+        break
+      case TokenType.RightParenthesis:
+        if (closer === ')')
+          open.pop()
+        break
+      case TokenType.RightSquareBracket:
+        if (closer === ']')
+          open.pop()
+        break
+      case TokenType.RightCurlyBracket:
+        if (closer === '}')
+          open.pop()
+        break
+    }
+  }
+
+  // The last token before the end of the file may be cut short itself.
+  const last = count - 2
+  const text = last >= 0 ? source.slice(starts[last]!) : ''
+  const escapes = isEscaped(text, text.length)
+  let end = source.length
+  let ending = escapes ? '\uFFFD' : ''
+  switch (last >= 0 ? types[last]! as TokenType : TokenType.EOF) {
+    case TokenType.Comment:
+      ending = text.length >= 4 && text.endsWith('*/') ? '' : '*/'
+      break
+    case TokenType.String:
+      if (text.length < 2 || text[0] !== text[text.length - 1] || isEscaped(text, text.length - 1)) {
+        ending = text[0]!
+        // In a string, an escaped end of file is nothing.
+        if (escapes)
+          end--
+      }
+      break
+    case TokenType.Url:
+    case TokenType.BadUrl:
+      if (!text.endsWith(')') || isEscaped(text, text.length - 1))
+        ending += ')'
+      break
+  }
+  if (ending === '' && open.length === 0)
+    return tokenizer
+  return new Tokenizer(source.slice(0, end) + ending + open.reverse().join(''))
+}
+
+/** Whether a backslash belongs to the character at `at`. */
+function isEscaped(text: string, at: number): boolean {
+  let slashes = 0
+  while (text[at - 1 - slashes] === '\\')
+    slashes++
+  return slashes % 2 === 1
 }
 
 function buildLineStarts(source: string): number[] {
