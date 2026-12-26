@@ -1,23 +1,27 @@
 import type { UtilityRule } from './rules'
 import { BORDER_SPACING } from './composed'
-import { resolveColorValue } from './rules'
+import { applyOpacity, splitColor, utilityColor, valueKind } from './color'
+import { isNumber } from './format'
+import { setAll, signedSpacing, spacingLength } from './lengths'
+import { hasParts, recolorShadow } from './shadow-layers'
+import { table } from './table'
 
-const BORDER_COLLAPSE_VALUES: Record<string, string> = {
+const BORDER_COLLAPSE_VALUES: Record<string, string> = table({
   'border-collapse': 'collapse',
   'border-separate': 'separate',
-}
+})
 
-const CAPTION_SIDE_VALUES: Record<string, string> = {
+const CAPTION_SIDE_VALUES: Record<string, string> = table({
   'caption-top': 'top',
   'caption-bottom': 'bottom',
-}
+})
 
-const FIELD_SIZING_VALUES: Record<string, string> = {
+const FIELD_SIZING_VALUES: Record<string, string> = table({
   'field-sizing-content': 'content',
   'field-sizing-fixed': 'fixed',
-}
+})
 
-const CURSOR_CURSORS: Record<string, string> = {
+const CURSOR_CURSORS: Record<string, string> = table({
   'cursor-auto': 'auto',
   'cursor-default': 'default',
   'cursor-pointer': 'pointer',
@@ -54,55 +58,55 @@ const CURSOR_CURSORS: Record<string, string> = {
   'cursor-nwse-resize': 'nwse-resize',
   'cursor-zoom-in': 'zoom-in',
   'cursor-zoom-out': 'zoom-out',
-}
+})
 
-const POINTER_EVENTS_VALUES: Record<string, string> = {
+const POINTER_EVENTS_VALUES: Record<string, string> = table({
   'pointer-events-none': 'none',
   'pointer-events-auto': 'auto',
-}
+})
 
-const RESIZE_VALUES: Record<string, string> = {
+const RESIZE_VALUES: Record<string, string> = table({
   'resize-none': 'none',
   'resize': 'both',
   'resize-y': 'vertical',
   'resize-x': 'horizontal',
-}
+})
 
-const SCROLL_BEHAVIOR_VALUES: Record<string, string> = {
+const SCROLL_BEHAVIOR_VALUES: Record<string, string> = table({
   'scroll-auto': 'auto',
   'scroll-smooth': 'smooth',
-}
+})
 
 // Kept in step with the generator's static scroll-snap map. The axis
 // utilities defer the strictness to a variable (default proximity, as
 // Tailwind does) so snap-mandatory / snap-proximity can change it; the
 // strictness utilities only set that variable, because `scroll-snap-type:
 // mandatory` on its own is not a valid declaration.
-const SCROLL_SNAP_TYPES: Record<string, string> = {
+const SCROLL_SNAP_TYPES: Record<string, string> = table({
   'snap-none': 'none',
   'snap-x': 'x var(--tc-scroll-snap-strictness, proximity)',
   'snap-y': 'y var(--tc-scroll-snap-strictness, proximity)',
   'snap-both': 'both var(--tc-scroll-snap-strictness, proximity)',
-}
+})
 
-const SCROLL_SNAP_STRICTNESS: Record<string, string> = {
+const SCROLL_SNAP_STRICTNESS: Record<string, string> = table({
   'snap-mandatory': 'mandatory',
   'snap-proximity': 'proximity',
-}
+})
 
-const SCROLL_SNAP_ALIGNS: Record<string, string> = {
+const SCROLL_SNAP_ALIGNS: Record<string, string> = table({
   'snap-start': 'start',
   'snap-end': 'end',
   'snap-center': 'center',
   'snap-align-none': 'none',
-}
+})
 
-const SCROLL_SNAP_STOPS: Record<string, string> = {
+const SCROLL_SNAP_STOPS: Record<string, string> = table({
   'snap-normal': 'normal',
   'snap-always': 'always',
-}
+})
 
-const TOUCH_ACTION_ACTIONS: Record<string, string> = {
+const TOUCH_ACTION_ACTIONS: Record<string, string> = table({
   'touch-auto': 'auto',
   'touch-none': 'none',
   'touch-pan-x': 'pan-x',
@@ -113,45 +117,45 @@ const TOUCH_ACTION_ACTIONS: Record<string, string> = {
   'touch-pan-down': 'pan-down',
   'touch-pinch-zoom': 'pinch-zoom',
   'touch-manipulation': 'manipulation',
-}
+})
 
-const USER_SELECT_SELECTS: Record<string, string> = {
+const USER_SELECT_SELECTS: Record<string, string> = table({
   'select-none': 'none',
   'select-text': 'text',
   'select-all': 'all',
   'select-auto': 'auto',
-}
+})
 
-const WILL_CHANGE_VALUES: Record<string, string> = {
+const WILL_CHANGE_VALUES: Record<string, string> = table({
   'will-change-auto': 'auto',
   'will-change-scroll': 'scroll-position',
   'will-change-contents': 'contents',
   'will-change-transform': 'transform',
-}
+})
 
-const STROKE_LINECAP_VALUES: Record<string, string> = {
+const STROKE_LINECAP_VALUES: Record<string, string> = table({
   'stroke-linecap-butt': 'butt',
   'stroke-linecap-round': 'round',
   'stroke-linecap-square': 'square',
-}
+})
 
-const STROKE_LINEJOIN_VALUES: Record<string, string> = {
+const STROKE_LINEJOIN_VALUES: Record<string, string> = table({
   'stroke-linejoin-miter': 'miter',
   'stroke-linejoin-round': 'round',
   'stroke-linejoin-bevel': 'bevel',
-}
+})
 
-const FORCED_COLOR_ADJUST_VALUES: Record<string, string> = {
+const FORCED_COLOR_ADJUST_VALUES: Record<string, string> = table({
   'forced-color-adjust-auto': 'auto',
   'forced-color-adjust-none': 'none',
-}
+})
 
 
 // Filters, Tables, Interactivity, SVG, Accessibility utilities
 
 // Shared named-size map for `blur-*` and `backdrop-blur-*` (Tailwind parity).
 // Callers fall back to `<value>px` when the value isn't a named key.
-const BLUR_SIZES: Record<string, string> = {
+const BLUR_SIZES: Record<string, string> = table({
   'none': '0',
   'sm': '4px',
   'DEFAULT': '8px',
@@ -160,7 +164,7 @@ const BLUR_SIZES: Record<string, string> = {
   'xl': '24px',
   '2xl': '40px',
   '3xl': '64px',
-}
+})
 
 // Percentage-scale filter amount: brightness-150 -> 1.5. Rejects unknown
 // words — Number('foo')/100 previously emitted filter: brightness(NaN).
@@ -215,19 +219,69 @@ function filterDecl(fn: string, value: string): Record<string, string> {
 
 /** One backdrop function, plus the composed `backdrop-filter`. */
 function backdropDecl(fn: string, value: string): Record<string, string> {
-  return {
-    [`--tc-backdrop-${fn}`]: value,
-    '-webkit-backdrop-filter': BACKDROP_COMPOSED,
-    'backdrop-filter': BACKDROP_COMPOSED,
-  }
+  return { [`--tc-backdrop-${fn}`]: value, ...wholeBackdrop(BACKDROP_COMPOSED) }
 }
 
-// Filter utilities
+/** Safari only knows the prefixed name before version 18. */
+function wholeBackdrop(value: string): Record<string, string> {
+  return { '-webkit-backdrop-filter': value, 'backdrop-filter': value }
+}
+
+/** `90`, `-90` or whatever is in brackets, as an angle. */
+function filterAngle(parsed: { value?: string, arbitrary: boolean }): string | undefined {
+  if (parsed.arbitrary)
+    return parsed.value
+  return /^-?\d+(?:\.\d+)?$/.test(parsed.value!) ? `${parsed.value}deg` : undefined
+}
+
+/**
+ * The v4 drop-shadow scale: a SINGLE drop-shadow each from `xs` to `xl`, where
+ * v3 stacked two, so a v3 `drop-shadow-sm` maps to `drop-shadow-xs` here. The
+ * bare DEFAULT and `2xl` are the two v4 kept from v3.
+ */
+const DROP_SHADOWS: Record<string, string> = table({
+  'xs': 'drop-shadow(0 1px 1px rgb(0 0 0 / 0.05))',
+  'sm': 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.15))',
+  'DEFAULT': 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.06))',
+  'md': 'drop-shadow(0 3px 3px rgb(0 0 0 / 0.12))',
+  'lg': 'drop-shadow(0 4px 4px rgb(0 0 0 / 0.15))',
+  'xl': 'drop-shadow(0 9px 7px rgb(0 0 0 / 0.1))',
+  '2xl': 'drop-shadow(0 25px 25px rgb(0 0 0 / 0.15))',
+})
+
+/** `drop-shadow-lg`, `drop-shadow-lg/50`, `drop-shadow-[0_1px_2px_#000]`, `drop-shadow-red-500`. */
+export const dropShadowRule: UtilityRule = (parsed, config) => {
+  if (parsed.utility !== 'drop-shadow')
+    return undefined
+  const value = parsed.value ?? 'DEFAULT'
+  if (value === 'none')
+    return filterDecl('drop-shadow', 'drop-shadow(0 0 #0000)')
+
+  if (parsed.arbitrary) {
+    if (hasParts(value) || valueKind(parsed, value) === 'unknown' && !parsed.modified)
+      return parsed.modified ? undefined : filterDecl('drop-shadow', `drop-shadow(${value})`)
+  }
+  else {
+    const parts = splitColor(value)
+    const shadow = parts && DROP_SHADOWS[parts.name]
+    if (shadow) {
+      // Through a variable, so that a color can replace it without the offsets.
+      const { opacity } = parts
+      return filterDecl('drop-shadow', recolorShadow(shadow, color =>
+        `var(--tc-drop-shadow-color, ${opacity === undefined ? color : applyOpacity('#000', opacity)})`))
+    }
+  }
+  return setAll(['--tc-drop-shadow-color'], utilityColor(parsed, config))
+}
+
 export const filterRule: UtilityRule = (parsed) => {
   // Handle filter-none
-  if (parsed.base === 'filter-none') {
+  if (parsed.base === 'filter-none')
     return { filter: 'none' }
-  }
+  if (parsed.base === 'filter')
+    return { filter: FILTER_COMPOSED }
+  if (parsed.utility === 'filter' && parsed.arbitrary && parsed.value)
+    return { filter: parsed.value }
   if (parsed.utility === 'blur') {
     const size = blurSize(parsed)
     return size !== undefined ? filterDecl('blur', `blur(${size})`) : undefined
@@ -237,37 +291,19 @@ export const filterRule: UtilityRule = (parsed) => {
     return amount !== undefined ? filterDecl(parsed.utility, `${parsed.utility}(${amount})`) : undefined
   }
   if (parsed.utility === 'hue-rotate' && parsed.value) {
-    if (parsed.arbitrary)
-      return filterDecl('hue-rotate', `hue-rotate(${parsed.value})`)
-    if (/^-?\d+(?:\.\d+)?$/.test(parsed.value))
-      return filterDecl('hue-rotate', `hue-rotate(${parsed.value}deg)`)
-    return undefined
-  }
-  if (parsed.utility === 'drop-shadow') {
-    const shadows: Record<string, string> = {
-      'sm': 'drop-shadow(0 1px 1px rgb(0 0 0 / 0.05))',
-      'DEFAULT': 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.06))',
-      'md': 'drop-shadow(0 4px 3px rgb(0 0 0 / 0.07)) drop-shadow(0 2px 2px rgb(0 0 0 / 0.06))',
-      'lg': 'drop-shadow(0 10px 8px rgb(0 0 0 / 0.04)) drop-shadow(0 4px 3px rgb(0 0 0 / 0.1))',
-      'xl': 'drop-shadow(0 20px 13px rgb(0 0 0 / 0.03)) drop-shadow(0 8px 5px rgb(0 0 0 / 0.08))',
-      '2xl': 'drop-shadow(0 25px 25px rgb(0 0 0 / 0.15))',
-      'none': 'drop-shadow(0 0 #0000)',
-    }
-    if (!parsed.value)
-      return filterDecl('drop-shadow', shadows.DEFAULT)
-    if (shadows[parsed.value])
-      return filterDecl('drop-shadow', shadows[parsed.value])
-    if (parsed.arbitrary)
-      return filterDecl('drop-shadow', `drop-shadow(${parsed.value})`)
-    return undefined
+    const angle = filterAngle(parsed)
+    return angle !== undefined ? filterDecl('hue-rotate', `hue-rotate(${angle})`) : undefined
   }
 }
 
 export const backdropFilterRule: UtilityRule = (parsed): Record<string, string> | undefined => {
   // Handle backdrop-filter-none
-  if (parsed.base === 'backdrop-filter-none') {
-    return { 'backdrop-filter': 'none' }
-  }
+  if (parsed.base === 'backdrop-filter-none')
+    return wholeBackdrop('none')
+  if (parsed.base === 'backdrop-filter')
+    return wholeBackdrop(BACKDROP_COMPOSED)
+  if (parsed.utility === 'backdrop-filter' && parsed.arbitrary && parsed.value)
+    return wholeBackdrop(parsed.value)
   if (parsed.utility === 'backdrop-blur') {
     const size = blurSize(parsed)
     return size !== undefined ? backdropDecl('blur', `blur(${size})`) : undefined
@@ -281,11 +317,8 @@ export const backdropFilterRule: UtilityRule = (parsed): Record<string, string> 
       return backdropDecl(fn, `${fn}(${amount})`)
     }
     if (fn === 'hue-rotate') {
-      if (parsed.arbitrary)
-        return backdropDecl(fn, `hue-rotate(${parsed.value})`)
-      if (/^-?\d+(?:\.\d+)?$/.test(parsed.value))
-        return backdropDecl(fn, `hue-rotate(${parsed.value}deg)`)
-      return undefined
+      const angle = filterAngle(parsed)
+      return angle !== undefined ? backdropDecl(fn, `hue-rotate(${angle})`) : undefined
     }
   }
 }
@@ -296,15 +329,9 @@ export const borderCollapseRule: UtilityRule = (parsed) => {
 }
 
 export const borderSpacingRule: UtilityRule = (parsed, config) => {
-  if (!/^border-spacing(?:-[xy])?$/.test(parsed.utility) || !parsed.value)
+  if (!/^border-spacing(?:-[xy])?$/.test(parsed.utility))
     return undefined
-  // Theme spacing, off-scale numbers (0.25rem steps), or arbitrary values;
-  // unknown words previously emitted border-spacing: foo foo.
-  let value: string | undefined = config.theme.spacing[parsed.value]
-  if (value === undefined && parsed.arbitrary)
-    value = parsed.value
-  if (value === undefined && /^\d+(?:\.\d+)?$/.test(parsed.value))
-    value = `${Number.parseFloat(parsed.value) * 0.25}rem`
+  const value = spacingLength(parsed, config)
   if (value === undefined)
     return undefined
   const properties: Record<string, string> = {}
@@ -316,13 +343,14 @@ export const borderSpacingRule: UtilityRule = (parsed, config) => {
   return properties
 }
 
+const TABLE_LAYOUT_VALUES: Record<string, string> = table({
+  auto: 'auto',
+  fixed: 'fixed',
+})
+
 export const tableLayoutRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'table' && parsed.value) {
-    const values: Record<string, string> = {
-      auto: 'auto',
-      fixed: 'fixed',
-    }
-    return values[parsed.value] ? { 'table-layout': values[parsed.value] } : undefined
+    return TABLE_LAYOUT_VALUES[parsed.value] ? { 'table-layout': TABLE_LAYOUT_VALUES[parsed.value] } : undefined
   }
   return undefined
 }
@@ -331,31 +359,23 @@ export const captionSideRule: UtilityRule = (parsed) => {
   return CAPTION_SIDE_VALUES[parsed.base] ? { 'caption-side': CAPTION_SIDE_VALUES[parsed.base] } : undefined
 }
 
-// Interactivity utilities
-export const accentColorRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'accent' && parsed.value) {
-    const color = resolveColorValue(parsed.value, config, parsed.modifierArbitrary)
-    if (color) return { 'accent-color': color }
-  }
-}
+export const accentColorRule: UtilityRule = (parsed, config) =>
+  parsed.utility === 'accent' ? setAll(['accent-color'], parsed.value === 'auto' ? 'auto' : utilityColor(parsed, config)) : undefined
+
+const APPEARANCE_VALUES: Record<string, string> = table({
+  'appearance-none': 'none',
+  'appearance-auto': 'auto',
+  // v4: opts a form control into the browser's new base styling.
+  'appearance-base': 'base',
+})
 
 export const appearanceRule: UtilityRule = (parsed) => {
-  const values: Record<string, string> = {
-    'appearance-none': 'none',
-    'appearance-auto': 'auto',
-    // v4: opts a form control into the browser's new base styling.
-    'appearance-base': 'base',
-  }
-  return values[parsed.base] ? { appearance: values[parsed.base] } : undefined
+  return APPEARANCE_VALUES[parsed.base] ? { appearance: APPEARANCE_VALUES[parsed.base] } : undefined
 }
 
 
-export const caretColorRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'caret' && parsed.value) {
-    const color = resolveColorValue(parsed.value, config, parsed.modifierArbitrary)
-    if (color) return { 'caret-color': color }
-  }
-}
+export const caretColorRule: UtilityRule = (parsed, config) =>
+  parsed.utility === 'caret' ? setAll(['caret-color'], parsed.value === 'auto' ? 'auto' : utilityColor(parsed, config)) : undefined
 
 /**
  * Which colour schemes an element renders its UI in.
@@ -363,14 +383,14 @@ export const caretColorRule: UtilityRule = (parsed, config) => {
  * Tailwind v4 spells these `scheme-*`; the longer `color-scheme-*` form this
  * package shipped first stays accepted. `only-*` maps to CSS's `only <scheme>`.
  */
-const COLOR_SCHEMES: Record<string, string> = {
+const COLOR_SCHEMES: Record<string, string> = table({
   normal: 'normal',
   light: 'light',
   dark: 'dark',
   'light-dark': 'light dark',
   'only-dark': 'only dark',
   'only-light': 'only light',
-}
+})
 
 export const colorSchemeRule: UtilityRule = (parsed) => {
   const base = parsed.base
@@ -403,66 +423,37 @@ export const scrollBehaviorRule: UtilityRule = (parsed) => {
   return SCROLL_BEHAVIOR_VALUES[parsed.base] ? { 'scroll-behavior': SCROLL_BEHAVIOR_VALUES[parsed.base] } : undefined
 }
 
-export const scrollMarginRule: UtilityRule = (parsed, config) => {
-  const directions: Record<string, string[]> = {
-    'scroll-m': ['scroll-margin'],
-    'scroll-mx': ['scroll-margin-left', 'scroll-margin-right'],
-    'scroll-my': ['scroll-margin-top', 'scroll-margin-bottom'],
-    'scroll-mt': ['scroll-margin-top'],
-    'scroll-mr': ['scroll-margin-right'],
-    'scroll-mb': ['scroll-margin-bottom'],
-    'scroll-ml': ['scroll-margin-left'],
-  }
+const SCROLL_SPACING: Record<string, string[]> = table({
+  'scroll-m': ['scroll-margin'],
+  'scroll-mx': ['scroll-margin-left', 'scroll-margin-right'],
+  'scroll-my': ['scroll-margin-top', 'scroll-margin-bottom'],
+  'scroll-mt': ['scroll-margin-top'],
+  'scroll-mr': ['scroll-margin-right'],
+  'scroll-mb': ['scroll-margin-bottom'],
+  'scroll-ml': ['scroll-margin-left'],
+  'scroll-ms': ['scroll-margin-inline-start'],
+  'scroll-me': ['scroll-margin-inline-end'],
+  'scroll-mbs': ['scroll-margin-block-start'],
+  'scroll-mbe': ['scroll-margin-block-end'],
+  'scroll-p': ['scroll-padding'],
+  'scroll-px': ['scroll-padding-left', 'scroll-padding-right'],
+  'scroll-py': ['scroll-padding-top', 'scroll-padding-bottom'],
+  'scroll-pt': ['scroll-padding-top'],
+  'scroll-pr': ['scroll-padding-right'],
+  'scroll-pb': ['scroll-padding-bottom'],
+  'scroll-pl': ['scroll-padding-left'],
+  'scroll-ps': ['scroll-padding-inline-start'],
+  'scroll-pe': ['scroll-padding-inline-end'],
+  'scroll-pbs': ['scroll-padding-block-start'],
+  'scroll-pbe': ['scroll-padding-block-end'],
+})
 
-  const props = directions[parsed.utility]
-  if (!props || !parsed.value)
+/** `scroll-mt-4`, `-scroll-ms-2`, `scroll-p-[10px]`. Only margins can be negative. */
+export const scrollSpacingRule: UtilityRule = (parsed, config) => {
+  const properties = SCROLL_SPACING[parsed.utility]
+  if (!properties)
     return undefined
-
-  // Theme scale, off-scale numbers (0.25rem steps), or arbitrary values;
-  // unknown words previously leaked verbatim (scroll-mt-foo).
-  let value: string | undefined = config.theme.spacing[parsed.value]
-  if (value === undefined && parsed.arbitrary)
-    value = parsed.value
-  if (value === undefined && /^\d+(?:\.\d+)?$/.test(parsed.value))
-    value = `${Number.parseFloat(parsed.value) * 0.25}rem`
-  if (value === undefined)
-    return undefined
-  const result: Record<string, string> = {}
-  for (const prop of props) {
-    result[prop] = value
-  }
-  return result
-}
-
-export const scrollPaddingRule: UtilityRule = (parsed, config) => {
-  const directions: Record<string, string[]> = {
-    'scroll-p': ['scroll-padding'],
-    'scroll-px': ['scroll-padding-left', 'scroll-padding-right'],
-    'scroll-py': ['scroll-padding-top', 'scroll-padding-bottom'],
-    'scroll-pt': ['scroll-padding-top'],
-    'scroll-pr': ['scroll-padding-right'],
-    'scroll-pb': ['scroll-padding-bottom'],
-    'scroll-pl': ['scroll-padding-left'],
-  }
-
-  const props = directions[parsed.utility]
-  if (!props || !parsed.value)
-    return undefined
-
-  // Theme scale, off-scale numbers (0.25rem steps), or arbitrary values;
-  // unknown words previously leaked verbatim (scroll-mt-foo).
-  let value: string | undefined = config.theme.spacing[parsed.value]
-  if (value === undefined && parsed.arbitrary)
-    value = parsed.value
-  if (value === undefined && /^\d+(?:\.\d+)?$/.test(parsed.value))
-    value = `${Number.parseFloat(parsed.value) * 0.25}rem`
-  if (value === undefined)
-    return undefined
-  const result: Record<string, string> = {}
-  for (const prop of props) {
-    result[prop] = value
-  }
-  return result
+  return setAll(properties, parsed.utility.startsWith('scroll-m') ? signedSpacing(parsed, config) : spacingLength(parsed, config))
 }
 
 export const scrollSnapRule: UtilityRule = (parsed) => {
@@ -495,32 +486,52 @@ export const willChangeRule: UtilityRule = (parsed) => {
   return WILL_CHANGE_VALUES[parsed.base] ? { 'will-change': WILL_CHANGE_VALUES[parsed.base] } : undefined
 }
 
-// SVG utilities
-export const fillRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'fill' && parsed.value) {
-    if (parsed.value === 'none') return { fill: 'none' }
-    const color = resolveColorValue(parsed.value, config, parsed.modifierArbitrary)
-    if (color) return { fill: color }
-  }
-}
+export const fillRule: UtilityRule = (parsed, config) =>
+  parsed.utility === 'fill' ? setAll(['fill'], parsed.value === 'none' ? 'none' : utilityColor(parsed, config)) : undefined
 
+/** `stroke-red-500/50`, `stroke-2`, `stroke-[red]`, `stroke-[1.5]`. */
 export const strokeRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'stroke' && parsed.value) {
-    if (parsed.value === 'none') return { stroke: 'none' }
-    const color = resolveColorValue(parsed.value, config, parsed.modifierArbitrary)
-    if (color) return { stroke: color }
-  }
+  if (parsed.utility !== 'stroke' || !parsed.value)
+    return undefined
+  const color = parsed.value === 'none' ? 'none' : utilityColor(parsed, config)
+  if (color !== undefined)
+    return setAll(['stroke'], color)
+  return !parsed.modified && (parsed.arbitrary || isNumber(parsed.value)) ? setAll(['stroke-width'], parsed.value) : undefined
 }
 
-export const strokeWidthRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'stroke' && parsed.value) {
-    // Stroke widths are numbers or arbitrary values; other tokens are
-    // stroke colors (handled by strokeColorRule) and unknown words must
-    // not leak into stroke-width.
-    if (parsed.arbitrary || /^\d+(?:\.\d+)?$/.test(parsed.value))
-      return { 'stroke-width': parsed.value }
+const SCROLLBAR_COLORS: Record<string, string> = table({
+  'scrollbar-thumb': '--tc-scrollbar-thumb',
+  'scrollbar-track': '--tc-scrollbar-track',
+})
+
+/** `scrollbar-thumb-red-500`: one property holds both colors, so each has a variable. */
+export const scrollbarColorRule: UtilityRule = (parsed, config) => {
+  const variable = SCROLLBAR_COLORS[parsed.utility]
+  const color = variable ? utilityColor(parsed, config) : undefined
+  // `inherit` cannot be one of two colors.
+  if (color === undefined || color === 'inherit')
     return undefined
-  }
+  return { [variable]: color, 'scrollbar-color': 'var(--tc-scrollbar-thumb, currentColor) var(--tc-scrollbar-track, transparent)' }
+}
+
+const SCROLLBAR_GUTTERS: Record<string, string> = table({
+  'scrollbar-gutter-auto': 'auto',
+  'scrollbar-gutter-stable': 'stable',
+  'scrollbar-gutter-both': 'stable both-edges',
+})
+
+export const scrollbarGutterRule: UtilityRule = parsed => setAll(['scrollbar-gutter'], SCROLLBAR_GUTTERS[parsed.base])
+
+const ARBITRARY_KEYWORDS: Record<string, string> = table({
+  'cursor': 'cursor',
+  'font-features': 'font-feature-settings',
+  'will-change': 'will-change',
+})
+
+/** Families of keywords that take any other value in brackets. */
+export const arbitraryKeywordRule: UtilityRule = (parsed) => {
+  const property = parsed.arbitrary ? ARBITRARY_KEYWORDS[parsed.utility] : undefined
+  return property ? setAll([property], parsed.value) : undefined
 }
 
 // SVG stroke-dasharray
@@ -590,6 +601,7 @@ export const forcedColorAdjustRule: UtilityRule = (parsed) => {
 
 export const interactivityRules: UtilityRule[] = [
   filterRule,
+  dropShadowRule,
   backdropFilterRule,
   borderCollapseRule,
   borderSpacingRule,
@@ -605,15 +617,16 @@ export const interactivityRules: UtilityRule[] = [
   pointerEventsRule,
   resizeRule,
   scrollBehaviorRule,
-  scrollMarginRule,
-  scrollPaddingRule,
+  scrollSpacingRule,
   scrollSnapRule,
   touchActionRule,
   userSelectRule,
   willChangeRule,
   fillRule,
   strokeRule,
-  strokeWidthRule,
+  scrollbarColorRule,
+  scrollbarGutterRule,
+  arbitraryKeywordRule,
   strokeDasharrayRule,
   strokeDashoffsetRule,
   strokeLinecapRule,

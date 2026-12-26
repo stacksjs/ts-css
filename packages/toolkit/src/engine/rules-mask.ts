@@ -1,6 +1,8 @@
 import type { CssConfig } from './types'
 import type { UtilityRule } from './rules'
-import { resolveColorValue, resolveSizeToken } from './rules'
+import { resolveColorValue } from './color'
+import { sizeLength } from './lengths'
+import { table } from './table'
 
 /**
  * Tailwind v4 mask utilities.
@@ -13,32 +15,32 @@ import { resolveColorValue, resolveSizeToken } from './rules'
  * file adds the v4 names beside them.
  */
 
-const MASK_COMPOSITE: Record<string, string> = {
+const MASK_COMPOSITE: Record<string, string> = table({
   add: 'add',
   subtract: 'subtract',
   intersect: 'intersect',
   exclude: 'exclude',
-}
+})
 
-const MASK_MODE: Record<string, string> = {
+const MASK_MODE: Record<string, string> = table({
   alpha: 'alpha',
   luminance: 'luminance',
   // The CSS keyword is `match-source`; the utility is just `mask-match`.
   match: 'match-source',
-}
+})
 
-const MASK_SIZE: Record<string, string> = {
+const MASK_SIZE: Record<string, string> = table({
   auto: 'auto',
   cover: 'cover',
   contain: 'contain',
-}
+})
 
 /**
  * Corner positions emit in `<x> <y>` order, which is what Tailwind does:
  * `mask-top-left` is `mask-position: left top`, not `top left`. Both are
  * valid CSS, but matching the reference keeps diffs against it clean.
  */
-const MASK_POSITION: Record<string, string> = {
+const MASK_POSITION: Record<string, string> = table({
   'center': 'center',
   'top': 'top',
   'right': 'right',
@@ -48,12 +50,12 @@ const MASK_POSITION: Record<string, string> = {
   'top-right': 'right top',
   'bottom-left': 'left bottom',
   'bottom-right': 'right bottom',
-}
+})
 
-const MASK_REPEAT: Record<string, string> = {
+const MASK_REPEAT: Record<string, string> = table({
   'repeat': 'repeat',
   'no-repeat': 'no-repeat',
-}
+})
 
 export const maskPresetRule: UtilityRule = (parsed): Record<string, string> | undefined => {
   if (parsed.utility !== 'mask' || !parsed.value)
@@ -150,14 +152,14 @@ const MASK_EDGE_LAYERS = [
 ].join(', ')
 
 /** `t` | `r` | `b` | `l` plus the two axis shorthands. */
-const MASK_EDGE_SIDES: Record<string, string[]> = {
+const MASK_EDGE_SIDES: Record<string, string[]> = table({
   t: ['top'],
   r: ['right'],
   b: ['bottom'],
   l: ['left'],
   x: ['right', 'left'],
   y: ['top', 'bottom'],
-}
+})
 
 function edgeGradient(side: string): string {
   const from = `${maskVar(`${side}-from-color`, 'black')} ${maskVar(`${side}-from-position`, '0%')}`
@@ -193,7 +195,7 @@ function resolveMaskStop(
     return { position: token }
 
   if (/^\d+(?:\.\d+)?$/.test(token)) {
-    const spacing = resolveSizeToken({ value: token, arbitrary: false }, config, {})
+    const spacing = sizeLength({ value: token, arbitrary: false }, config, {})
     return spacing === undefined ? undefined : { position: spacing }
   }
 
@@ -329,7 +331,7 @@ const MASK_RADIAL_SIZES = new Set([
  * is `top left`. Note this is the opposite of `mask-position`, where
  * `mask-top-left` is `left top`; both match Tailwind.
  */
-const MASK_RADIAL_POSITIONS: Record<string, string> = {
+const MASK_RADIAL_POSITIONS: Record<string, string> = table({
   'center': 'center',
   'top': 'top',
   'right': 'right',
@@ -339,7 +341,7 @@ const MASK_RADIAL_POSITIONS: Record<string, string> = {
   'top-right': 'top right',
   'bottom-left': 'bottom left',
   'bottom-right': 'bottom right',
-}
+})
 
 const MASK_CONIC_STOPS = [
   `from ${maskVar('conic-position', '0deg')}`,
