@@ -114,7 +114,8 @@ export function compressTree(ast: CssNode, options: CompressOptions = {}): void 
           if (inUnicodeRange(this.declaration))
             return
           node.value = shorten(node.value, math > 0 || isAttached(item))
-          if (node.type === 'Dimension' && node.value === '0' && math === 0 && isLengthUnit(node.unit) && !KEEPS_ZERO_UNITS.has(property ?? ''))
+          // `@supports (height: 0dvh)` asks about the unit.
+          if (node.type === 'Dimension' && node.value === '0' && math === 0 && property !== undefined && !KEEPS_ZERO_UNITS.has(property) && isLengthUnit(node.unit))
             node.unit = ''
           return
         }

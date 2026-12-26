@@ -72,6 +72,7 @@ describe('selectors and conditions keep their meaning', () => {
     '}a{b:c}': '}a{b:c}',
     '#ffffff{a:b}': '#ffffff{a:b}',
     '@scope (.a :hover) to (#aabbcc){c{d:e}}': '@scope (.a :hover) to (#aabbcc){c{d:e}}',
+    '@supports (height: 0dvh) and (color: rgb(0 0 0)){a{b:c}}': '@supports (height:0dvh) and (color:rgb(0 0 0)){a{b:c}}',
     '@supports selector(a :hover){a{b:c}}': '@supports selector(a :hover){a{b:c}}',
     '@media (min-width: 10px) and (width >= 2em){a{b:c}}': '@media (min-width:10px) and (width>=2em){a{b:c}}',
     '@container style(--x: 0px){a{b:c}}': '@container style(--x:0px){a{b:c}}',
