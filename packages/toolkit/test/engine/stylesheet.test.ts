@@ -13,7 +13,8 @@
 import { describe, expect, it } from 'bun:test'
 import { defaultConfig } from '../../src/engine/config'
 import { CSSGenerator } from '../../src/engine/generator'
-import { containsApply, expandApply, processStylesheet, resolveThemeCalls } from '../../src/engine/stylesheet'
+import { containsApply, expandApply, processStylesheet } from '../../src/engine/stylesheet'
+import { resolveThemeCalls } from '../../src/engine/theme-function'
 
 const gen = () => new CSSGenerator(defaultConfig)
 
@@ -44,12 +45,12 @@ describe('Authored stylesheets', () => {
      */
     it('should give a variant its own rule on the host selector', () => {
       const { css } = expandApply('.btn {\n  @apply hover:underline;\n}', gen())
-      expect(css).toMatch(/\.btn:hover \{[\s\S]*text-decoration-line: underline;/)
+      expect(css).toBe('.btn {\n  &:hover {\n    text-decoration-line: underline;\n  }\n}')
     })
 
     it('should wrap a responsive utility in its media query', () => {
       const { css } = expandApply('.card {\n  @apply md:p-4;\n}', gen())
-      expect(css).toMatch(/@media \(min-width: 768px\) \{[\s\S]*\.card \{[\s\S]*padding: 1rem;/)
+      expect(css).toBe('.card {\n  @media (min-width: 768px) {\n    padding: 1rem;\n  }\n}')
     })
 
     it('should report a utility it cannot generate', () => {
@@ -58,21 +59,16 @@ describe('Authored stylesheets', () => {
       expect(css).not.toContain('@apply')
     })
 
-    /**
-     * A nested block's real selector includes its ancestors', which only the
-     * browser resolves. Plain declarations are unaffected; a variant would
-     * need `.card .title:hover` and `.title:hover` would be the wrong rule,
-     * so it is reported rather than quietly misplaced.
-     */
     it('should expand plain declarations inside a nested block', () => {
       const { css, unknown } = expandApply('.card {\n  .title { @apply font-bold; }\n}', gen())
       expect(css).toContain('font-weight: 700;')
       expect(unknown).toEqual([])
     })
 
-    it('should refuse to misplace a variant from a nested block', () => {
-      const { unknown } = expandApply('.card {\n  .title { @apply hover:underline; }\n}', gen())
-      expect(unknown).toEqual(['hover:underline'])
+    it('should nest a variant under a nested block', () => {
+      const { css, unknown } = expandApply('.card {\n  .title { @apply hover:underline; }\n}', gen())
+      expect(css).toContain('.title { &:hover {')
+      expect(unknown).toEqual([])
     })
 
     it('should leave a sheet with no @apply untouched', () => {
@@ -124,5 +120,63 @@ describe('Authored stylesheets', () => {
       expect(containsApply('.a { @apply underline; }')).toBe(true)
       expect(containsApply('.a { color: red; }')).toBe(false)
     })
+  })
+})
+
+describe('stylesheets as people write them', () => {
+  const process = (css: string) => processStylesheet(css, new CSSGenerator(defaultConfig))
+
+  it('orders what is applied and nests what has a condition', () => {
+    expect(process('.a, .b {\n  @apply px-2 p-4 hover:underline md:hover:p-2;\n}').css).toBe([
+      '.a, .b {', '  padding: 1rem;', '  padding-left: 0.5rem;', '  padding-right: 0.5rem;', '',
+      '  &:hover {', '    text-decoration-line: underline;', '  }', '',
+      '  @media (min-width: 768px) {', '    &:hover {', '      padding: 0.5rem;', '    }', '  }', '}',
+    ].join('\n'))
+  })
+
+  it.each([
+    ['a{@apply flex !important}', 'a{display: flex !important;}'],
+    ['a{@apply dark:flex}', 'a{.dark & {\n  display: flex;\n}}'],
+    ['a{@apply space-x-0}', '& > :not([hidden]) ~ :not([hidden]) {'],
+    ['@media print{a{@apply flex}}', '@media print{a{display: flex;}}'],
+    ['a{@media print{@apply flex}}', 'a{@media print{display: flex;}}'],
+    ['a{@apply content-[";"] flex}', 'content: ";";'],
+    ['a{@apply animate-spin}', '@keyframes spin {'],
+    ['a{@apply w-[theme(spacing.4)]}', 'a{width: 1rem;}'],
+    ['a{@apply /* x */ flex}', 'a{display: flex;}'],
+  ])('%s', (source, expected) => {
+    const result = process(source)
+    expect(result.css).toContain(expected)
+    expect(result.unknownUtilities).toEqual([])
+  })
+
+  it('leaves comments and strings alone', () => {
+    const source = 'a::after{content:"@apply flex; theme(spacing.4)"}/* @apply flex; */'
+    expect(process(source).css).toBe(source)
+    expect(containsApply(source)).toBe(false)
+  })
+
+  it('reports what cannot work', () => {
+    expect(process('@apply flex;').misplacedApplies).toEqual(['@apply flex;'])
+    expect(process('a::before{@apply flex hover:flex md:flex}').unknownUtilities).toEqual(['hover:flex'])
+  })
+
+  it('keeps imports apart, since they only work at the top', () => {
+    const result = process('@charset "utf-8";\n@import "a.css";\na{color:red}')
+    expect(result.head).toBe('@charset "utf-8";\n@import "a.css";\n')
+    expect(result.css.trim()).toBe('a{color:red}')
+  })
+
+  it.each([
+    ['theme(spacing.2.5)', '0.625rem'],
+    ['theme(spacing[2.5])', '0.625rem'],
+    ['theme("spacing.1/2", 1px)', '1px'],
+    ['theme(spacing.nope, theme(spacing.4))', '1rem'],
+    ['calc(theme(spacing.4) * -1)', 'calc(1rem * -1)'],
+    ['theme("colors.red.500 / 50%")', 'oklch(63.7% 0.237 25.331 / 0.5)'],
+    ['theme(fontFamily.mono)', defaultConfig.theme.fontFamily.mono!.join(', ')],
+    ['theme(constructor.name)', 'theme(constructor.name)'],
+  ])('%s', (call, expected) => {
+    expect(process(`a{b:${call}}`).css).toBe(`a{b:${expected}}`)
   })
 })

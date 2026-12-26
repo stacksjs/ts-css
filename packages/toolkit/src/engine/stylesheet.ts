@@ -1,198 +1,198 @@
-import type { CSSGenerator } from './generator'
+import type { AppliedUtilities, CSSGenerator } from './generator'
 import type { Theme } from './types'
-import { collectComposedVariables, composedVariablesToCSS } from './composed'
+import { Tokenizer, TokenType } from '../parse'
+import { composedVariablesToCSS } from './composed'
+import { resolveThemeCalls } from './theme-function'
 
 /**
  * Processing an authored stylesheet.
  *
- * The engine only ever scanned markup for class names, so hand-written
- * component CSS had nowhere to go but a `preflights` string or a framework
- * `<style>` block -- neither of which the engine reads. `@apply` written in
- * one shipped verbatim to the browser as an unknown at-rule, silently.
- *
- * This processes a stylesheet the author owns: `@apply` expands to the
- * declarations the named utilities produce, and `theme()` reads the
- * registered theme. Both are driven from the real generator, so a utility
- * expands to exactly what it would have emitted on its own.
- *
- * Nesting is left as written. It is native CSS, and flattening it here would
- * mean re-implementing a selector resolver the browser already has.
+ * `@apply` expands to the declarations the named utilities produce, and
+ * `theme()` reads the registered theme. Both are driven from the real
+ * generator, so a utility expands to exactly what it would have emitted on
+ * its own. Everything else is left as written, nesting included: that is
+ * native CSS, and it is also what a utility with a variant becomes, since
+ * `&:hover` holds for every selector of the rule it is in.
  */
 
 export interface StylesheetResult {
   css: string
+  /**
+   * `@charset` and `@import`, which only work at the top of a file. They are
+   * not in `css`, so that it can be put after other rules.
+   */
+  head: string
   /** Utilities named by `@apply` that the engine could not generate. */
   unknownUtilities: string[]
   /** `theme()` lookups that resolved to nothing. */
   unknownThemePaths: string[]
+  /** Every `@apply` that is not inside a rule, where it means nothing. */
+  misplacedApplies: string[]
 }
 
-/** `theme('colors.red.500')`, `theme(spacing.4)` — quotes optional. */
-const THEME_CALL = /\btheme\(\s*(['"]?)([^'")]+)\1\s*\)/g
-/**
- * An `@apply a b c;` anywhere, not only on a line of its own -- a one-line
- * block (`.btn:focus { @apply underline; }`) is ordinary authored CSS, and
- * anchoring to the line skipped those silently, bad utility names included.
- */
-const APPLY_AT_RULE = /@apply\s+([^;}]+);?/g
+/** What a `{` opened. */
+interface OpenBlock {
+  /** Whether the declarations in it apply to something. */
+  inRule: boolean
+  /** Whether that is a pseudo-element, which nothing can be nested under. */
+  pseudoElement: boolean
+}
 
-/** Walk a dotted path through the theme: `colors.red.500`, `spacing.4`. */
-function lookupTheme(theme: Theme, path: string): string | undefined {
-  let current: unknown = theme
-  for (const segment of path.split('.')) {
-    if (current === null || typeof current !== 'object')
-      return undefined
-    current = (current as Record<string, unknown>)[segment]
+const TOP_LEVEL: OpenBlock = { inRule: false, pseudoElement: false }
+
+/** The list of an `@apply` as separate utilities; a space inside brackets does not end one. */
+function splitUtilities(list: string): string[] {
+  const utilities: string[] = []
+  let depth = 0
+  let current = ''
+  for (const character of list) {
+    if (character === '[' || character === '(')
+      depth++
+    else if (character === ']' || character === ')')
+      depth = Math.max(0, depth - 1)
+    if (!/\s/.test(character)) {
+      current += character
+    }
+    else if (depth > 0) {
+      current += '_'
+    }
+    else if (current !== '') {
+      utilities.push(current)
+      current = ''
+    }
   }
-  if (typeof current === 'string')
-    return current
-  // fontSize is a [size, { lineHeight }] pair; the size is what `theme()` means.
-  if (Array.isArray(current) && typeof current[0] === 'string')
-    return current[0]
-  return undefined
-}
-
-export function resolveThemeCalls(css: string, theme: Theme): { css: string, unknown: string[] } {
-  const unknown: string[] = []
-  const resolved = css.replace(THEME_CALL, (whole, _quote, path: string) => {
-    const value = lookupTheme(theme, path.trim())
-    if (value === undefined) {
-      unknown.push(path.trim())
-      return whole
-    }
-    return value
-  })
-  return { css: resolved, unknown }
-}
-
-/**
- * The selector an expanded utility needs, relative to the block it was
- * applied in.
- *
- * A utility's own selector carries whatever its variants added:
- * `hover:underline` generates `.hover\:underline:hover`. Dropping the class
- * part and keeping the rest gives `:hover`, which belongs on the host
- * selector -- so `@apply hover:underline` inside `.btn` is `.btn:hover`.
- */
-function hostSelector(host: string, utilitySelector: string, escapedClass: string): string {
-  const own = `.${escapedClass}`
-  if (!utilitySelector.startsWith(own))
-    return utilitySelector.includes('&') ? utilitySelector.replace(/&/g, host) : host
-  const suffix = utilitySelector.slice(own.length)
-  return `${host}${suffix}`
-}
-
-/**
- * `indent` prefixes every line but the first: the text being replaced already
- * sits after the indentation the author wrote, so indenting the first line
- * again would push it out past the rest.
- */
-function declarationsToCSS(properties: Record<string, string>, indent: string): string {
-  return Object.entries(properties).map(([property, value]) => `${property}: ${value};`).join(`\n${indent}`)
-}
-
-/**
- * Expand every `@apply` in a stylesheet.
- *
- * Declarations from an unvariated utility are written where the `@apply` was,
- * so they sit in the author's own block and keep its cascade position. A
- * utility that carries a variant or a media query cannot go there -- it needs
- * its own selector -- so those are collected and appended after the sheet, in
- * the order they were applied.
- */
-export function expandApply(css: string, generator: CSSGenerator): { css: string, unknown: string[] } {
-  const unknown: string[] = []
-  const trailing: string[] = []
-  const composedVariables = new Set<string>()
-
-  // The selector of the block each @apply sits in, found by counting braces
-  // back from the match. Good enough for authored component CSS, and it never
-  // guesses: with no enclosing block the @apply is reported as unknown.
-  const expanded = css.replace(APPLY_AT_RULE, (whole, list: string, offset: number) => {
-    const before = css.slice(0, offset)
-    const open = before.lastIndexOf('{')
-    if (open === -1)
-      return whole
-    const selectorStart = Math.max(before.lastIndexOf('}', open), before.lastIndexOf(';', open), before.lastIndexOf('{', open - 1)) + 1
-    const host = before.slice(selectorStart, open).trim()
-    if (!host)
-      return whole
-
-    // Indentation of the line the @apply sits on, so the declarations it
-    // becomes line up with whatever is around them.
-    const lineStart = before.lastIndexOf('\n') + 1
-    const indent = /^[ \t]*/.exec(before.slice(lineStart))?.[0] ?? ''
-
-    // A nested block's real selector is its ancestors' too, which only the
-    // browser resolves. Declarations written in place are unaffected, but a
-    // variant needs a selector of its own, and `.title:hover` alone would be
-    // the wrong rule -- so those are reported rather than quietly misplaced.
-    let depth = 0
-    for (const character of before) {
-      if (character === '{')
-        depth++
-      else if (character === '}')
-        depth--
-    }
-    const nested = depth > 1
-
-    const inline: string[] = []
-    for (const utility of list.trim().split(/\s+/)) {
-      if (!utility)
-        continue
-      const rules = generator.rulesFor(utility)
-      if (rules.length === 0) {
-        unknown.push(utility)
-        continue
-      }
-      const escaped = generator.escapeSelector(utility)
-      for (const rule of rules) {
-        const selector = hostSelector(host, rule.selector, escaped)
-        collectComposedVariables(rule.properties, composedVariables)
-        const plain = selector === host && !rule.mediaQuery && !rule.childSelector
-        if (plain) {
-          inline.push(declarationsToCSS(rule.properties, indent))
-          continue
-        }
-        if (nested) {
-          unknown.push(utility)
-          continue
-        }
-        const target = rule.childSelector ? `${selector} ${rule.childSelector}` : selector
-        const block = `${target} {\n  ${declarationsToCSS(rule.properties, '  ')}\n}`
-        trailing.push(rule.mediaQuery ? `${rule.mediaQuery} {\n${block}\n}` : block)
-      }
-    }
-    return inline.join(`\n${indent}`)
-  })
-
-  if (composedVariables.size > 0)
-    trailing.push(composedVariablesToCSS(composedVariables))
-
-  return {
-    css: trailing.length > 0 ? `${expanded}\n\n${trailing.join('\n\n')}` : expanded,
-    unknown,
-  }
+  if (current !== '')
+    utilities.push(current)
+  return utilities
 }
 
 /** Run an authored stylesheet through `theme()` and `@apply`. */
-export function processStylesheet(css: string, generator: CSSGenerator, theme: Theme): StylesheetResult {
-  const themed = resolveThemeCalls(css, theme)
-  const applied = expandApply(themed.css, generator)
-  return {
-    css: applied.css,
-    unknownUtilities: applied.unknown,
-    unknownThemePaths: themed.unknown,
+export function processStylesheet(css: string, generator: CSSGenerator, theme: Theme = generator.resolvedConfig.theme): StylesheetResult {
+  const { colorVariables } = generator.resolvedConfig
+  const result: StylesheetResult = { css: '', head: '', unknownUtilities: [], unknownThemePaths: [], misplacedApplies: [] }
+  const keyframes: AppliedUtilities['keyframes'] = new Map()
+  const variables: AppliedUtilities['variables'] = new Set()
+
+  const { tokens } = new Tokenizer(css)
+  const blocks: OpenBlock[] = []
+  let copied = 0
+  /** Where the statement being read starts. */
+  let statement = 0
+  const copyUntil = (end: number): void => {
+    const themed = resolveThemeCalls(css.slice(copied, end), theme, colorVariables)
+    result.css += themed.css
+    result.unknownThemePaths.push(...themed.unknown)
+    copied = end
   }
+  /** The index of the token that ends the statement at `from`, which is not part of it unless it is a `;`. */
+  const statementEnd = (from: number): number => {
+    let depth = 0
+    for (let i = from; i < tokens.length; i++) {
+      switch (tokens[i].type) {
+        case TokenType.LeftParenthesis:
+        case TokenType.LeftSquareBracket:
+        case TokenType.Function:
+          depth++
+          break
+        case TokenType.RightParenthesis:
+        case TokenType.RightSquareBracket:
+          depth--
+          break
+        case TokenType.Semicolon:
+        case TokenType.RightCurlyBracket:
+          if (depth <= 0)
+            return i
+          break
+      }
+    }
+    return tokens.length
+  }
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    const block = blocks.at(-1) ?? TOP_LEVEL
+    switch (token.type) {
+      case TokenType.LeftCurlyBracket: {
+        const prelude = css.slice(statement, token.start).replace(/\/\*[\s\S]*?\*\//g, '').trim()
+        // An at-rule applies to whatever the rule it is in does.
+        const conditional = prelude.startsWith('@')
+        blocks.push({
+          inRule: block.inRule || !conditional,
+          pseudoElement: conditional ? block.pseudoElement : /::[\w-]+/.test(prelude),
+        })
+        statement = token.end
+        break
+      }
+      case TokenType.RightCurlyBracket:
+        blocks.pop()
+        statement = token.end
+        break
+      case TokenType.Semicolon:
+        statement = token.end
+        break
+      case TokenType.AtKeyword: {
+        const name = css.slice(token.start, token.end).toLowerCase()
+        const isHead = blocks.length === 0 && (name === '@import' || name === '@charset')
+        if (name !== '@apply' && !isHead)
+          break
+        const last = statementEnd(i + 1)
+        const end = tokens[last]?.type === TokenType.Semicolon ? tokens[last].end : tokens[last]?.start ?? css.length
+        i = tokens[last]?.type === TokenType.Semicolon ? last : last - 1
+        statement = end
+        if (isHead) {
+          copyUntil(token.start)
+          result.head += `${css.slice(token.start, end).replace(/;?\s*$/, ';')}\n`
+          copied = end
+          break
+        }
+        if (!block.inRule) {
+          result.misplacedApplies.push(css.slice(token.start, end).trim())
+          break
+        }
+
+        copyUntil(token.start)
+        copied = end
+        const list = css.slice(token.end, end).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/[;\s]+$/, '')
+        const important = /\s!important$/.test(list)
+        const line = css.lastIndexOf('\n', token.start - 1) + 1
+        const applied = generator.applied(splitUtilities(important ? list.replace(/\s!important$/, '') : list), {
+          important,
+          indent: /^[ \t]*/.exec(css.slice(line, token.start))![0],
+        })
+        result.unknownUtilities.push(...applied.unknown)
+        // `&:hover` in a rule for `a::before` would match nothing.
+        if (block.pseudoElement)
+          result.unknownUtilities.push(...applied.nested)
+        result.css += applied.css
+        for (const [keyframesName, steps] of applied.keyframes)
+          keyframes.set(keyframesName, steps)
+        for (const variable of applied.variables)
+          variables.add(variable)
+        break
+      }
+    }
+  }
+  copyUntil(css.length)
+
+  const additions = [...keyframes].filter(([name]) => !generator.hasKeyframes(name)).map(([, steps]) => steps)
+  if (variables.size > 0)
+    additions.push(composedVariablesToCSS(variables))
+  if (additions.length > 0)
+    result.css = `${result.css.trimEnd()}\n\n${additions.join('\n\n')}\n`
+  return result
+}
+
+/** Expand every `@apply` in a stylesheet. */
+export function expandApply(css: string, generator: CSSGenerator): { css: string, unknown: string[] } {
+  const { head, css: body, unknownUtilities } = processStylesheet(css, generator)
+  return { css: head + body, unknown: unknownUtilities }
 }
 
 /**
- * Whether a string still carries an `@apply`.
- *
- * A preflight is shipped verbatim, so an `@apply` written in one reaches the
- * browser as an unknown at-rule and is dropped without a word. Callers use
- * this to say so.
+ * Whether a stylesheet still has an `@apply`. A preflight is shipped as it is,
+ * so one in there reaches the browser, which drops it without a word.
  */
 export function containsApply(css: string): boolean {
-  return /@apply\b/.test(css)
+  return css.includes('@apply') && new Tokenizer(css).tokens.some(token =>
+    token.type === TokenType.AtKeyword && css.slice(token.start, token.end).toLowerCase() === '@apply')
 }
