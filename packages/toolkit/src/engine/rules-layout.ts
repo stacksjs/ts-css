@@ -1,71 +1,78 @@
-import { themeColorValue } from './rules'
 import type { UtilityRule } from './rules'
-import { fractionToPercent, negate } from './format'
+import { utilityColor } from './color'
+import { negate, isCount } from './format'
+import { pixels, setAll, sizeLength, spacingLength } from './lengths'
+import { own, table } from './table'
 
-const COLUMN_FILL_VALUES: Record<string, string> = {
+const COLUMN_FILL_VALUES: Record<string, string> = table({
   'column-fill-auto': 'auto',
   'column-fill-balance': 'balance',
   'column-fill-balance-all': 'balance-all',
-}
+})
 
-const COLUMN_SPAN_VALUES: Record<string, string> = {
+const COLUMN_SPAN_VALUES: Record<string, string> = table({
   'column-span-all': 'all',
   'column-span-none': 'none',
-}
+})
 
-const BOX_DECORATION_VALUES: Record<string, string> = {
+const BOX_DECORATION_VALUES: Record<string, string> = table({
   'box-decoration-clone': 'clone',
   'box-decoration-slice': 'slice',
-}
+})
 
-const BOX_SIZING_VALUES: Record<string, string> = {
+const BOX_SIZING_VALUES: Record<string, string> = table({
   'box-border': 'border-box',
   'box-content': 'content-box',
-}
+})
 
-const FLOAT_FLOATS: Record<string, string> = {
+const FLOAT_FLOATS: Record<string, string> = table({
   'float-start': 'inline-start',
   'float-end': 'inline-end',
   'float-right': 'right',
   'float-left': 'left',
   'float-none': 'none',
-}
+})
 
-const CLEAR_CLEARS: Record<string, string> = {
+const CLEAR_CLEARS: Record<string, string> = table({
   'clear-start': 'inline-start',
   'clear-end': 'inline-end',
   'clear-left': 'left',
   'clear-right': 'right',
   'clear-both': 'both',
   'clear-none': 'none',
-}
+})
 
-const ISOLATION_VALUES: Record<string, string> = {
+const ISOLATION_VALUES: Record<string, string> = table({
   'isolate': 'isolate',
   'isolation-auto': 'auto',
-}
+})
 
-const OBJECT_FIT_FITS: Record<string, string> = {
+const OBJECT_FIT_FITS: Record<string, string> = table({
   'object-contain': 'contain',
   'object-cover': 'cover',
   'object-fill': 'fill',
   'object-none': 'none',
   'object-scale-down': 'scale-down',
-}
+})
 
-const OBJECT_POSITION_POSITIONS: Record<string, string> = {
-  'object-bottom': 'bottom',
-  'object-center': 'center',
-  'object-left': 'left',
-  'object-left-bottom': 'left bottom',
-  'object-left-top': 'left top',
-  'object-right': 'right',
-  'object-right-bottom': 'right bottom',
-  'object-right-top': 'right top',
-  'object-top': 'top',
-}
+const OBJECT_POSITION_POSITIONS: Record<string, string> = table({
+  'bottom': 'bottom',
+  'center': 'center',
+  'left': 'left',
+  'right': 'right',
+  'top': 'top',
+  // Tailwind v4 names corners the other way around.
+  'left-bottom': 'left bottom',
+  'left-top': 'left top',
+  'right-bottom': 'right bottom',
+  'right-top': 'right top',
+  'bottom-left': 'bottom left',
+  'top-left': 'top left',
+  'bottom-right': 'bottom right',
+  'top-right': 'top right',
+})
 
-const OVERSCROLL_BEHAVIORS: Record<string, string> = {
+const OVERSCROLL_BEHAVIORS: Record<string, string> = table({
   'overscroll-auto': 'auto',
   'overscroll-contain': 'contain',
   'overscroll-none': 'none',
@@ -75,26 +82,27 @@ const OVERSCROLL_BEHAVIORS: Record<string, string> = {
   'overscroll-y-auto': 'auto',
   'overscroll-y-contain': 'contain',
   'overscroll-y-none': 'none',
-}
+})
 
-const VISIBILITY_VALUES: Record<string, string> = {
+const VISIBILITY_VALUES: Record<string, string> = table({
   visible: 'visible',
   invisible: 'hidden',
   collapse: 'collapse',
-}
+})
 
 
 // Layout utilities
 
+const ASPECT_RATIO_RATIOS: Record<string, string> = table({
+  auto: 'auto',
+  square: '1 / 1',
+  video: '16 / 9',
+})
+
 export const aspectRatioRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'aspect' && parsed.value) {
-    const ratios: Record<string, string> = {
-      auto: 'auto',
-      square: '1 / 1',
-      video: '16 / 9',
-    }
-    if (ratios[parsed.value])
-      return { 'aspect-ratio': ratios[parsed.value] }
+    if (ASPECT_RATIO_RATIOS[parsed.value])
+      return { 'aspect-ratio': ASPECT_RATIO_RATIOS[parsed.value] }
     if (parsed.arbitrary)
       return { 'aspect-ratio': parsed.value }
     // Bare ratios and numbers: aspect-16/9 -> 16 / 9, aspect-2 -> 2.
@@ -108,64 +116,31 @@ export const aspectRatioRule: UtilityRule = (parsed) => {
   }
 }
 
+// Named column widths (like Tailwind)
+const COLUMNS_COLUMN_WIDTHS: Record<string, string> = table({
+  '3xs': '16rem',
+  '2xs': '18rem',
+  'xs': '20rem',
+  'sm': '24rem',
+  'md': '28rem',
+  'lg': '32rem',
+  'xl': '36rem',
+  '2xl': '42rem',
+  '3xl': '48rem',
+  '4xl': '56rem',
+  '5xl': '64rem',
+  '6xl': '72rem',
+  '7xl': '80rem',
+})
+
+/** `columns-3`, `columns-xs`, `columns-[10rem]`. */
 export const columnsRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'columns' && parsed.value) {
-    // Named column counts
-    const columnCounts: Record<string, string> = {
-      '1': '1',
-      '2': '2',
-      '3': '3',
-      '4': '4',
-      '5': '5',
-      '6': '6',
-      '7': '7',
-      '8': '8',
-      '9': '9',
-      '10': '10',
-      '11': '11',
-      '12': '12',
-      'auto': 'auto',
-    }
-
-    // Named column widths (like Tailwind)
-    const columnWidths: Record<string, string> = {
-      '3xs': '16rem',
-      '2xs': '18rem',
-      'xs': '20rem',
-      'sm': '24rem',
-      'md': '28rem',
-      'lg': '32rem',
-      'xl': '36rem',
-      '2xl': '42rem',
-      '3xl': '48rem',
-      '4xl': '56rem',
-      '5xl': '64rem',
-      '6xl': '72rem',
-      '7xl': '80rem',
-    }
-
-    // Check column counts first
-    if (columnCounts[parsed.value]) {
-      return { columns: columnCounts[parsed.value] }
-    }
-
-    // Check named widths
-    if (columnWidths[parsed.value]) {
-      return { columns: columnWidths[parsed.value] }
-    }
-
-    // Check spacing config
-    if (config.theme.spacing[parsed.value]) {
-      return { columns: config.theme.spacing[parsed.value] }
-    }
-
-    // Arbitrary values only beyond the named scales; bare counts above 12
-    // are valid too. Unknown words previously emitted columns: foo.
-    if (parsed.arbitrary || /^\d+$/.test(parsed.value)) {
-      return { columns: parsed.value }
-    }
+  const { value } = parsed
+  if (parsed.utility !== 'columns' || !value)
     return undefined
-  }
+  if (value === 'auto' || isCount(value))
+    return { columns: value }
+  return setAll(['columns'], COLUMNS_COLUMN_WIDTHS[value] ?? own(config.theme.spacing, value) ?? (parsed.arbitrary ? value : undefined))
 }
 
 // Column fill
@@ -173,67 +148,29 @@ export const columnFillRule: UtilityRule = (parsed) => {
   return COLUMN_FILL_VALUES[parsed.base] ? { 'column-fill': COLUMN_FILL_VALUES[parsed.base] } : undefined
 }
 
-// Column gap (different from grid gap)
-export const columnGapRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'column-gap' && parsed.value) {
-    let value: string | undefined = config.theme.spacing[parsed.value]
-    if (value === undefined && parsed.arbitrary)
-      value = parsed.value
-    if (value === undefined && /^\d+(?:\.\d+)?$/.test(parsed.value))
-      value = `${Number.parseFloat(parsed.value) * 0.25}rem`
-    return value !== undefined ? { 'column-gap': value } : undefined
-  }
-}
+export const columnGapRule: UtilityRule = (parsed, config) =>
+  parsed.utility === 'column-gap' ? setAll(['column-gap'], spacingLength(parsed, config)) : undefined
 
-// Column rule (border between columns)
+// Style
+const COLUMN_RULE_STYLES: Record<string, string> = table({
+  solid: 'solid',
+  dashed: 'dashed',
+  dotted: 'dotted',
+  double: 'double',
+  hidden: 'hidden',
+  none: 'none',
+})
+
+/** `column-rule-2`, `column-rule-dashed`, `column-rule-red-500/50`. */
 export const columnRuleRule: UtilityRule = (parsed, config) => {
-  // column-rule-width
-  if (parsed.utility === 'column-rule' && parsed.value) {
-    const widths: Record<string, string> = {
-      '0': '0px',
-      '1': '1px',
-      '2': '2px',
-      '4': '4px',
-      '8': '8px',
-    }
-    if (widths[parsed.value]) {
-      return { 'column-rule-width': widths[parsed.value] } as Record<string, string>
-    }
-
-    // Check for colors
-    const parts = parsed.value.split('-')
-    if (parts.length === 2) {
-      const [colorName, shade] = parts
-      const colorValue = config.theme.colors[colorName]
-      if (typeof colorValue === 'object' && colorValue[shade]) {
-        return { 'column-rule-color': themeColorValue(parsed.value, colorValue[shade], colorName, config.colorVariables) } as Record<string, string>
-      }
-    }
-
-    // Direct color
-    const directColor = config.theme.colors[parsed.value]
-    if (typeof directColor === 'string') {
-      return { 'column-rule-color': themeColorValue(parsed.value, directColor, parsed.value, config.colorVariables) } as Record<string, string>
-    }
-
-    // Nested color object referenced by its bare name → `DEFAULT` shade.
-    if (typeof directColor === 'object' && directColor !== null && typeof directColor.DEFAULT === 'string') {
-      return { 'column-rule-color': themeColorValue(parsed.value, directColor.DEFAULT, parsed.value, config.colorVariables) } as Record<string, string>
-    }
-
-    // Style
-    const styles: Record<string, string> = {
-      solid: 'solid',
-      dashed: 'dashed',
-      dotted: 'dotted',
-      double: 'double',
-      hidden: 'hidden',
-      none: 'none',
-    }
-    if (styles[parsed.value]) {
-      return { 'column-rule-style': styles[parsed.value] } as Record<string, string>
-    }
-  }
+  if (parsed.utility !== 'column-rule' || !parsed.value)
+    return undefined
+  if (!parsed.arbitrary && COLUMN_RULE_STYLES[parsed.value])
+    return { 'column-rule-style': COLUMN_RULE_STYLES[parsed.value] }
+  const color = utilityColor(parsed, config)
+  if (color !== undefined)
+    return { 'column-rule-color': color }
+  return parsed.modified ? undefined : setAll(['column-rule-width'], pixels(parsed))
 }
 
 // Column span
@@ -241,24 +178,23 @@ export const columnSpanRule: UtilityRule = (parsed) => {
   return COLUMN_SPAN_VALUES[parsed.base] ? { 'column-span': COLUMN_SPAN_VALUES[parsed.base] } : undefined
 }
 
+const BREAK_BREAKS: Record<string, Record<string, string>> = table({
+  'break-before-auto': { 'break-before': 'auto' },
+  'break-before-avoid': { 'break-before': 'avoid' },
+  'break-before-avoid-page': { 'break-before': 'avoid-page' },
+  'break-before-page': { 'break-before': 'page' },
+  'break-after-auto': { 'break-after': 'auto' },
+  'break-after-avoid': { 'break-after': 'avoid' },
+  'break-after-avoid-page': { 'break-after': 'avoid-page' },
+  'break-after-page': { 'break-after': 'page' },
+  'break-inside-auto': { 'break-inside': 'auto' },
+  'break-inside-avoid': { 'break-inside': 'avoid' },
+  'break-inside-avoid-page': { 'break-inside': 'avoid-page' },
+  'break-inside-avoid-column': { 'break-inside': 'avoid-column' },
+})
+
 export const breakRule: UtilityRule = (parsed) => {
-  const breaks: Record<string, Record<string, string>> = {
-    'break-before-auto': { 'break-before': 'auto' },
-    'break-before-avoid': { 'break-before': 'avoid' },
-    'break-before-all': { 'break-before': 'all' },
-    'break-before-avoid-page': { 'break-before': 'avoid-page' },
-    'break-before-page': { 'break-before': 'page' },
-    'break-after-auto': { 'break-after': 'auto' },
-    'break-after-avoid': { 'break-after': 'avoid' },
-    'break-after-all': { 'break-after': 'all' },
-    'break-after-avoid-page': { 'break-after': 'avoid-page' },
-    'break-after-page': { 'break-after': 'page' },
-    'break-inside-auto': { 'break-inside': 'auto' },
-    'break-inside-avoid': { 'break-inside': 'avoid' },
-    'break-inside-avoid-page': { 'break-inside': 'avoid-page' },
-    'break-inside-avoid-column': { 'break-inside': 'avoid-column' },
-  }
-  return breaks[parsed.base]
+  return BREAK_BREAKS[parsed.base]
 }
 
 export const boxDecorationRule: UtilityRule = (parsed) => {
@@ -322,7 +258,9 @@ export const objectFitRule: UtilityRule = (parsed) => {
 }
 
 export const objectPositionRule: UtilityRule = (parsed) => {
-  return OBJECT_POSITION_POSITIONS[parsed.base] ? { 'object-position': OBJECT_POSITION_POSITIONS[parsed.base] } : undefined
+  if (parsed.utility !== 'object' || !parsed.value)
+    return undefined
+  return setAll(['object-position'], parsed.arbitrary ? parsed.value : OBJECT_POSITION_POSITIONS[parsed.value])
 }
 
 export const overflowRule: UtilityRule = (parsed) => {
@@ -356,81 +294,38 @@ export const positionRule: UtilityRule = (parsed) => {
   }
 }
 
+const INSET_DIRECTIONS: Record<string, string[]> = table({
+  'inset': ['top', 'right', 'bottom', 'left'],
+  'inset-x': ['left', 'right'],
+  'inset-y': ['top', 'bottom'],
+  'top': ['top'],
+  'right': ['right'],
+  'bottom': ['bottom'],
+  'left': ['left'],
+  // The logical ones follow the direction of the text.
+  'start': ['inset-inline-start'],
+  'end': ['inset-inline-end'],
+  'inset-s': ['inset-inline-start'],
+  'inset-e': ['inset-inline-end'],
+  'inset-bs': ['inset-block-start'],
+  'inset-be': ['inset-block-end'],
+})
+
+const INSET_NAMES: Record<string, string> = table({
+  full: '100%',
+  auto: 'auto',
+})
+
+/** `top-0`, `-inset-x-1/2`, `start-auto`, `inset-bs-4`. */
 export const insetRule: UtilityRule = (parsed, config) => {
-  const directions: Record<string, string[]> = {
-    'inset': ['top', 'right', 'bottom', 'left'],
-    'inset-x': ['left', 'right'],
-    'inset-y': ['top', 'bottom'],
-    'top': ['top'],
-    'right': ['right'],
-    'bottom': ['bottom'],
-    'left': ['left'],
-    // Logical inset (for RTL support)
-    'start': ['inset-inline-start'],
-    'end': ['inset-inline-end'],
-  }
-
-  const props = directions[parsed.utility]
-  if (!props || !parsed.value)
+  const properties = INSET_DIRECTIONS[parsed.utility]
+  const { value } = parsed
+  if (!properties || !value)
     return undefined
-
-  // Helper to resolve inset value (handles fractions, spacing, keywords).
-  // Unknown words return undefined — they previously leaked verbatim
-  // (`top-bar` emitted `top: bar;`).
-  const resolveInsetValue = (val: string): string | undefined => {
-    // Handle fractions: 1/2 -> 50%, 1/3 -> 33.333333%, etc.
-    if (val.includes('/') && !parsed.arbitrary) {
-      const [num, denom] = val.split('/').map(Number)
-      if (!Number.isNaN(num) && !Number.isNaN(denom) && denom !== 0) {
-        return fractionToPercent(num, denom)
-      }
-      return undefined
-    }
-    // Handle special keywords
-    if (val === 'full')
-      return '100%'
-    if (val === 'auto')
-      return 'auto'
-    if (parsed.arbitrary)
-      return val
-    const hit = config.theme.spacing[val]
-    if (hit !== undefined)
-      return hit
-    // Off-scale numbers keep the 0.25rem step (Tailwind v4)
-    if (/^\d+(?:\.\d+)?$/.test(val))
-      return `${Number.parseFloat(val) * 0.25}rem`
-    return undefined
-  }
-
-  // Handle negative values
-  let value: string | undefined
-  if (parsed.value.startsWith('-')) {
-    const positiveValue = parsed.value.slice(1)
-    const resolved = resolveInsetValue(positiveValue)
-    if (resolved === undefined) {
-      value = undefined
-    }
-    // For percentage values, negate properly
-    else if (resolved.endsWith('%')) {
-      const numericPart = Number.parseFloat(resolved)
-      value = `${-numericPart}%`
-    }
-    else {
-      value = negate(resolved)
-    }
-  }
-  else {
-    value = resolveInsetValue(parsed.value)
-  }
-
-  if (value === undefined)
-    return undefined
-
-  const result: Record<string, string> = {}
-  for (const prop of props) {
-    result[prop] = value
-  }
-  return result
+  if (parsed.arbitrary || !value.startsWith('-'))
+    return setAll(properties, sizeLength(parsed, config, INSET_NAMES))
+  const positive = sizeLength(parsed, config, INSET_NAMES, value.slice(1))
+  return positive === undefined || positive === 'auto' ? undefined : setAll(properties, negate(positive))
 }
 
 export const visibilityRule: UtilityRule = (parsed) => {
