@@ -13,6 +13,7 @@
  */
 
 import type { CssNode } from '../parse'
+import { generate } from '../parse'
 import type { Selector as WhatSelector } from '../what'
 import { parse as parseSelector } from '../what'
 
@@ -54,7 +55,7 @@ function visit(node: CssNode, result: Specificity): void {
       result[1]++
       return
     case 'TypeSelector':
-      if (node.name !== '*')
+      if (!node.name.endsWith('*'))
         result[2]++
       return
     case 'PseudoClassSelector': {
@@ -85,11 +86,20 @@ function visit(node: CssNode, result: Specificity): void {
       }
       if (name === 'where')
         return
+      // CSS 2 wrote these pseudo-elements with one colon.
+      if (name === 'before' || name === 'after' || name === 'first-line' || name === 'first-letter') {
+        result[2]++
+        return
+      }
       result[1]++
+      if (node.children)
+        addArgument(name, generate({ type: 'Value', children: node.children, loc: null }), result)
       return
     }
     case 'PseudoElementSelector':
       result[2]++
+      if (node.children)
+        addArgument(node.name.toLowerCase(), generate({ type: 'Value', children: node.children, loc: null }), result)
       return
     case 'Selector':
     case 'SelectorList':
@@ -130,9 +140,9 @@ function visitWhatGroup(tokens: WhatSelector[], result: Specificity): void {
           result[2]++
         break
       case 'attribute':
-        // `.foo` and `#bar` are emitted as attribute selectors with name
-        // 'class'/'id' — count them like ClassSelector / IdSelector.
-        if (t.name === 'id' && t.action === 'equals')
+        // `#bar` is an attribute selector too, which only its `quirks` tells
+        // from `[id="bar"]`.
+        if (t.name === 'id' && t.action === 'equals' && t.ignoreCase === 'quirks')
           result[0]++
         else
           result[1]++
@@ -158,14 +168,39 @@ function visitWhatGroup(tokens: WhatSelector[], result: Specificity): void {
         if (name === 'where')
           break
         result[1]++
+        if (typeof t.data === 'string')
+          addArgument(name, t.data, result)
         break
       }
       case 'pseudo-element':
         result[2]++
+        if (t.data !== null)
+          addArgument(t.name, t.data, result)
         break
       // combinators don't contribute to specificity
     }
   }
+}
+
+/**
+ * Some pseudos count what is in their parentheses too: the most specific
+ * selector after the `of` in `:nth-child(2n of .a, #b)`, or all there is in
+ * `:host(.a)` and `::slotted(.a)`.
+ */
+function addArgument(name: string, text: string, result: Specificity): void {
+  const selector = name === 'nth-child' || name === 'nth-last-child'
+    ? /\sof\s+([^]+)$/i.exec(text)?.[1]
+    : name === 'host' || name === 'host-context' || name === 'slotted' ? text : undefined
+  if (!selector)
+    return
+  let max: Specificity = [0, 0, 0]
+  for (const group of parseSelector(selector)) {
+    const s: Specificity = [0, 0, 0]
+    visitWhatGroup(group, s)
+    if (compareSpec(s, max) > 0)
+      max = s
+  }
+  max.forEach((count, i) => result[i]! += count)
 }
 
 function compareSpec(a: Specificity, b: Specificity): number {

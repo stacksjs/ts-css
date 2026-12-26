@@ -80,6 +80,20 @@ describe('syntax.specificity', () => {
     const sel = parse(':is(#a, .b)', { context: 'selector' })
     expect(syntax.specificity(sel)).toEqual([1, 0, 0])
   })
+  it('counts what the parentheses of a pseudo say', () => {
+    for (const [selector, expected] of [
+      [':nth-child(2n of #a, .b)', [1, 1, 0]],
+      ['a:nth-child(2n)', [0, 1, 1]],
+      ['::slotted(.a)', [0, 1, 1]],
+      [':host(.a b)', [0, 2, 1]],
+      ['a:before', [0, 0, 2]],
+      ['svg|*', [0, 0, 0]],
+    ] as [string, [number, number, number]][]) {
+      expect(syntax.specificity(selector)).toEqual(expected)
+      expect(syntax.specificity(parse(selector, { context: 'selector' }))).toEqual(expected)
+    }
+    expect(syntax.specificity('[id="a"]')).toEqual([0, 1, 0])
+  })
   it('accepts a raw selector string', () => {
     expect(syntax.specificity('#a.b div')).toEqual([1, 1, 1])
     expect(syntax.specificity('p > span:not(#x)')).toEqual([1, 0, 2])
