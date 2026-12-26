@@ -194,3 +194,73 @@ describe(':has() relative selectors', () => {
     expect(ids('section:has(> p, > div)')).toEqual(['outer'])
   })
 })
+
+/** Trees from an HTML parser have text and comments between the elements. */
+describe('selectors on a parsed document', () => {
+  type Node = { type: 'el', name: string, attrs: Record<string, string>, children: Node[], parent: Node | null } | { type: 'text' | 'comment', value: string, parent: Node | null }
+  const text = (value: string): Node => ({ type: 'text', value, parent: null })
+  const comment = (): Node => ({ type: 'comment', value: '', parent: null })
+  const node = (name: string, attrs: Record<string, string> = {}, ...children: Node[]): Node => {
+    const parent: Node = { type: 'el', name, attrs, children, parent: null }
+    for (const child of children)
+      child.parent = parent
+    return parent
+  }
+  const textOf = (n: any): string => n.type === 'el' ? n.children.map(textOf).join('') : n.value
+  const documentAdapter: Adapter<any, any> = {
+    ...(adapter as Adapter<any, any>),
+    getAttributeValue: (e, name) => e.attrs[name],
+    getText: textOf,
+    isHovered: e => e.attrs.id === 'p1',
+  }
+  const body = node('body', {}, text('\n'), node('p', { id: 'p1', class: 'A' }, text('Hello')), text('\n'), node('p', { id: 'p2' }, comment()), text('\n'), node('p', { id: 'p3' }, node('b', { id: 'b1' })), node('svg', { id: 's' }, node('linearGradient', { id: 'lg', viewBox: '1' })), node('form', { id: 'f' }, node('input', { id: 'i1', type: 'checkbox', checked: '' }), node('input', { id: 'i2', type: 'TEXT', disabled: '' }), node('input', { id: 'i3', required: '' }), node('a', { id: 'a1', href: '#' })))
+  const root = node('html', {}, body)
+  const ids = (selector: string, options: Partial<Options<any, any>> = {}, from: Node = root): string =>
+    selectAll(selector, from, { adapter: documentAdapter, ...options }).map(e => e.attrs.id ?? e.name).join(' ')
+
+  const cases: Record<string, string> = {
+    'p , b': 'p1 p2 p3 b1',
+    'p:not(b , #p1 )': 'p2 p3',
+    'p + p': 'p2 p3',
+    'P': 'p1 p2 p3',
+    '*|p': 'p1 p2 p3',
+    'p:empty': 'p2',
+    'p:contains("Hello")': 'p1',
+    'p:icontains(hello)': 'p1',
+    ':checked': 'i1',
+    ':disabled': 'i2',
+    'input:enabled': 'i1 i3',
+    ':required': 'i3',
+    'input:optional': 'i1 i2',
+    ':link': 'a1',
+    ':hover': 'p1',
+    'p::before': '',
+    'p:before': '',
+    'p:focus': '',
+    'p:nth-child(2 of p)': 'p2',
+    'p:nth-child(ODD)': 'p1 p3',
+    '[type=text]': 'i2',
+    'input[type!=text]': 'i1 i3',
+    '.a': '',
+  }
+  for (const [selector, expected] of Object.entries(cases))
+    it(selector, () => expect(ids(selector)).toBe(expected))
+
+  it('starts a relative selector where the search does', () => {
+    expect(ids('> p', {}, body)).toBe('p1 p2 p3')
+    expect(ids('> b', {}, body)).toBe('')
+    expect(ids(':scope > p', {}, body)).toBe('p1 p2 p3')
+  })
+
+  it('keeps the case of names in XML', () => {
+    expect(ids('linearGradient[viewBox]', { xmlMode: true })).toBe('lg')
+    expect(ids('.a', { quirksMode: true })).toBe('p1')
+  })
+
+  it('does not remember pseudo-classes of another call', () => {
+    expect(ids('p:nope', { pseudos: { nope: () => true } })).toBe('p1 p2 p3')
+    expect(ids('p:nope', { pseudos: { nope: () => false } })).toBe('')
+    expect(ids('p:nope')).toBe('')
+    expect(ids('p:checked', { pseudos: { checked: '#p3' } })).toBe('p3')
+  })
+})

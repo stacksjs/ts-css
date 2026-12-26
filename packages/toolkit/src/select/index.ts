@@ -12,7 +12,7 @@
 
 import type { Selector } from '../what'
 import type { Adapter, CompiledQuery, Options } from './types'
-import { parse } from '../what'
+import { isTraversal, parse } from '../what'
 import { findAll as ourFindAll, findOne as ourFindOne, prepareContext } from './helpers/querying'
 import { compileGeneric, parseAndCompile } from './pseudo-selectors/selectors'
 
@@ -24,7 +24,7 @@ function getAdapter<Node, ElementNode extends Node>(options: Options<Node, Eleme
 
 // ----- compiled-selector cache -----
 // Two-level lookup: outer keyed by Adapter (object identity), inner keyed
-// by a 3-bit flag-signature integer encoding the options that change
+// by a flag-signature integer encoding the options that change
 // compile output. The innermost map is keyed by selector text. This avoids
 // the per-call `${flags}|${selector}` string concat the previous
 // single-level cache did — meaningful when consumers call selectAll in a
@@ -33,8 +33,27 @@ const adapterCaches = new WeakMap<object, (Map<string, CompiledQuery<any>> | und
 
 function flagSig(options: Options<any, any>): number {
   return ((options.xmlMode ? 1 : 0) << 0)
-    | ((options.lowerCaseAttributeNames === false ? 1 : 0) << 1)
-    | ((options.lowerCaseTags === false ? 1 : 0) << 2)
+    | (triState(options.lowerCaseAttributeNames) << 1)
+    | (triState(options.lowerCaseTags) << 3)
+    | ((options.quirksMode ? 1 : 0) << 5)
+}
+
+function triState(option: boolean | undefined): number {
+  return option === undefined ? 0 : option ? 1 : 2
+}
+
+/** `options` for a search from `root`, which `> a` and `:scope` refer to. */
+function scopedTo<Node, ElementNode extends Node>(
+  root: Node | Node[],
+  selector: string | Selector[][],
+  options: Options<Node, ElementNode>,
+): Options<Node, ElementNode> {
+  if (options.context)
+    return options
+  const isRelative = typeof selector === 'string'
+    ? /(?:^|[,(])\s*[>+~]|:scope/i.test(selector)
+    : selector.some(tokens => (tokens[0] && isTraversal(tokens[0])) || JSON.stringify(tokens).includes('"scope"'))
+  return isRelative ? { ...options, context: root } : options
 }
 
 function getCache(adapter: object, sig: number): Map<string, CompiledQuery<any>> {
@@ -70,8 +89,9 @@ export function compile<Node, ElementNode extends Node>(
   if (typeof selector !== 'string')
     return compileGeneric(selector, options)
 
-  // Fast path: use the per-adapter cache unless the consumer opted out.
-  if (options.cacheResults === false || !options.adapter)
+  // Fast path: use the per-adapter cache unless the consumer opted out, or
+  // the result depends on more than the flags the cache knows.
+  if (options.cacheResults === false || !options.adapter || options.pseudos || options.context)
     return compileSelectorString(selector, options)
 
   const cache = getCache(options.adapter as unknown as object, flagSig(options))
@@ -105,7 +125,7 @@ export function selectAll<Node, ElementNode extends Node>(
   options: Options<Node, ElementNode>,
 ): ElementNode[] {
   const adapter = getAdapter(options)
-  const test = typeof selector === 'function' ? selector : compile(selector, options)
+  const test = typeof selector === 'function' ? selector : compile(selector, scopedTo(root, selector, options))
   const ctx = prepareContext(root, adapter)
   return ourFindAll(test, ctx, adapter, options.xmlMode === true)
 }
@@ -116,7 +136,7 @@ export function selectOne<Node, ElementNode extends Node>(
   options: Options<Node, ElementNode>,
 ): ElementNode | null {
   const adapter = getAdapter(options)
-  const test = typeof selector === 'function' ? selector : compile(selector, options)
+  const test = typeof selector === 'function' ? selector : compile(selector, scopedTo(root, selector, options))
   const ctx = prepareContext(root, adapter)
   return ourFindOne(test, ctx, adapter, options.xmlMode === true)
 }

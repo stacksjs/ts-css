@@ -105,6 +105,10 @@ export function parseAndCompile<Node, ElementNode extends Node>(
     compounds.unshift([])
     combs.unshift({ type: 'descendant' } as Selector)
   }
+  // Without one, `> a` starts from where the search does.
+  else if (!anchor && combs.length > 0 && compounds[0]!.length === 0) {
+    compounds[0] = [{ type: 'pseudo', name: 'scope', data: null }]
+  }
 
   // Build left-to-right. Within each compound, sort by procedure ascending
   // so the cheapest test ends up outermost (runs first).
@@ -128,7 +132,6 @@ function wrapCombinator<Node, ElementNode extends Node>(
 ): CompiledQuery<ElementNode> {
   switch (comb.type) {
     case 'descendant':
-    case 'column-combinator':
       return (elem: any) => {
         let p: any = adapter.getParent(elem)
         while (p) {
@@ -160,8 +163,10 @@ function wrapCombinator<Node, ElementNode extends Node>(
         let prev: any = null
         for (const s of sibs) {
           if (s === elem)
-            return prev != null && adapter.isTag(prev) && after(prev)
-          prev = s
+            return prev != null && after(prev)
+          // Text and comments are no siblings.
+          if (adapter.isTag(s))
+            prev = s
         }
         return false
       }

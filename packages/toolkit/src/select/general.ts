@@ -29,7 +29,7 @@ export function compileToken<Node, ElementNode extends Node>(
   const isLeaf = next === ALWAYS_TRUE
   switch (token.type) {
     case 'tag': {
-      const name = options.lowerCaseTags !== false && !options.xmlMode ? token.name.toLowerCase() : token.name
+      const name = (options.lowerCaseTags ?? !options.xmlMode) ? token.name.toLowerCase() : token.name
       if (isLeaf)
         return e => adapter.getName(e) === name
       return e => adapter.getName(e) === name && next(e)

@@ -17,16 +17,36 @@ interface PseudoToken {
   data: string | Selector[][] | null
 }
 
-// Pseudo-classes whose match depends on document state (focus, hover, form
-// validity, etc.) that ts-css doesn't model. They fail closed unless the
-// caller supplies an `options.pseudos[name]` predicate.
-const STATEFUL_PSEUDOS: ReadonlySet<string> = new Set([
-  'link', 'any-link', 'visited', 'hover', 'active', 'focus',
-  'focus-visible', 'focus-within', 'target', 'target-within', 'enabled',
-  'disabled', 'checked', 'required', 'optional', 'valid', 'invalid',
-  'selected', 'placeholder-shown', 'read-only', 'read-write', 'in-range',
-  'out-of-range', 'default', 'indeterminate',
-])
+/** Pseudo-classes that are short for a selector, as HTML defines them. */
+const ALIASES: Readonly<Record<string, string>> = {
+  'any-link': ':is(a, area, link)[href]',
+  link: ':any-link:not(:visited)',
+  disabled: ':is(:is(button, input, select, textarea, optgroup, option)[disabled], optgroup[disabled] > option, fieldset[disabled]:not(fieldset[disabled] legend:first-of-type *))',
+  enabled: ':is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)',
+  checked: ':is(:is(input[type=radio], input[type=checkbox])[checked], :selected)',
+  required: ':is(input, select, textarea)[required]',
+  optional: ':is(input, select, textarea):not([required])',
+  selected: 'option:is([selected], select:not([multiple]):not(:has(> option[selected])) > :first-of-type)',
+  checkbox: '[type=checkbox]',
+  file: '[type=file]',
+  password: '[type=password]',
+  radio: '[type=radio]',
+  reset: '[type=reset]',
+  image: '[type=image]',
+  submit: '[type=submit]',
+  parent: ':not(:empty)',
+  header: ':is(h1, h2, h3, h4, h5, h6)',
+  button: ':is(button, input[type=button])',
+  input: ':is(input, textarea, select, button)',
+  text: 'input:is(:not([type!=\'\']), [type=text])',
+}
+
+/** Pseudo-classes only the adapter can know about. */
+const STATES: Readonly<Record<string, 'isHovered' | 'isVisited' | 'isActive'>> = {
+  hover: 'isHovered',
+  visited: 'isVisited',
+  active: 'isActive',
+}
 
 const SELECTOR_LIST_PSEUDOS: ReadonlySet<string> = new Set([
   'is', 'where', 'matches', '-moz-any', '-webkit-any',
@@ -45,8 +65,33 @@ export function compilePseudo<Node, ElementNode extends Node>(
   const name = token.name
   const data = token.data
 
+  // Like a browser: a selector for a part of an element matches no element.
+  if (token.type === 'pseudo-element')
+    return _ => { void _; return false }
+
+  // -------- what the caller defines, and names for other selectors --------
+  const own = options.pseudos && Object.hasOwn(options.pseudos, name) ? options.pseudos[name] : undefined
+  if (typeof own === 'function')
+    return e => own(e, typeof data === 'string' ? data : undefined) && next(e)
+  const alias = own ?? (data === null && Object.hasOwn(ALIASES, name) ? ALIASES[name] : undefined)
+  if (alias !== undefined) {
+    const matches = compileGeneric(parseSelectorString(alias), options)
+    return e => matches(e) && next(e)
+  }
+  const state = Object.hasOwn(STATES, name) ? adapter[STATES[name]!]?.bind(adapter) : undefined
+  if (state)
+    return e => state(e) && next(e)
+
+  // -------- text --------
+  if ((name === 'contains' || name === 'icontains') && typeof data === 'string') {
+    if (name === 'contains')
+      return e => next(e) && adapter.getText(e).includes(data)
+    const text = data.toLowerCase()
+    return e => next(e) && adapter.getText(e).toLowerCase().includes(text)
+  }
+
   // -------- combinatorial pseudos: take selector lists --------
-  if (token.type === 'pseudo' && SELECTOR_LIST_PSEUDOS.has(name)) {
+  if (SELECTOR_LIST_PSEUDOS.has(name)) {
     if (!Array.isArray(data))
       return next
     const tests = (data as Selector[][]).map(seg => parseAndCompile(seg, options))
@@ -63,7 +108,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return false
     }
   }
-  if (token.type === 'pseudo' && name === 'not') {
+  if (name === 'not') {
     if (!Array.isArray(data))
       return next
     const tests = (data as Selector[][]).map(seg => parseAndCompile(seg, options))
@@ -79,7 +124,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return next(e)
     }
   }
-  if (token.type === 'pseudo' && name === 'has') {
+  if (name === 'has') {
     if (!Array.isArray(data))
       return next
     // Each argument is a relative selector measured from the element being
@@ -137,7 +182,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
   }
 
   // -------- nth-* pseudos --------
-  if (token.type === 'pseudo' && NTH_PSEUDOS.has(name)) {
+  if (NTH_PSEUDOS.has(name)) {
     const fn = compileNth(typeof data === 'string' ? data : '', name, options)
     return e => fn(e) && next(e)
   }
@@ -147,7 +192,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
   // filtered intermediate array `[].filter()` would (the previous shape
   // produced one allocation per element-test, which the matcher hits
   // 250+ times per selector even for tiny trees).
-  if (token.type === 'pseudo' && name === 'first-child') {
+  if (name === 'first-child') {
     return (e) => {
       const sibs = adapter.getSiblings(e)
       for (const s of sibs) {
@@ -158,7 +203,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return false
     }
   }
-  if (token.type === 'pseudo' && name === 'last-child') {
+  if (name === 'last-child') {
     return (e) => {
       const sibs = adapter.getSiblings(e)
       for (let i = sibs.length - 1; i >= 0; i--) {
@@ -170,7 +215,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return false
     }
   }
-  if (token.type === 'pseudo' && name === 'first-of-type') {
+  if (name === 'first-of-type') {
     return (e) => {
       const tag = adapter.getName(e)
       const sibs = adapter.getSiblings(e)
@@ -182,7 +227,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return false
     }
   }
-  if (token.type === 'pseudo' && name === 'last-of-type') {
+  if (name === 'last-of-type') {
     return (e) => {
       const tag = adapter.getName(e)
       const sibs = adapter.getSiblings(e)
@@ -195,7 +240,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return false
     }
   }
-  if (token.type === 'pseudo' && name === 'only-child') {
+  if (name === 'only-child') {
     return (e) => {
       const sibs = adapter.getSiblings(e)
       let count = 0
@@ -212,7 +257,7 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return count === 1 && found && next(e)
     }
   }
-  if (token.type === 'pseudo' && name === 'only-of-type') {
+  if (name === 'only-of-type') {
     return (e) => {
       const tag = adapter.getName(e)
       const sibs = adapter.getSiblings(e)
@@ -232,16 +277,17 @@ export function compilePseudo<Node, ElementNode extends Node>(
   }
 
   // -------- simple pseudos --------
-  if (token.type === 'pseudo' && name === 'empty') {
-    return e => adapter.getChildren(e).length === 0 && next(e)
+  if (name === 'empty') {
+    // A comment is nothing.
+    return e => !adapter.getChildren(e).some(child => adapter.isTag(child) || adapter.getText(child) !== '') && next(e)
   }
-  if (token.type === 'pseudo' && name === 'root') {
+  if (name === 'root') {
     return (e) => {
       const p = adapter.getParent(e)
       return (p == null || !adapter.isTag(p as any)) && next(e)
     }
   }
-  if (token.type === 'pseudo' && name === 'scope') {
+  if (name === 'scope') {
     if (options.context && Array.isArray(options.context)) {
       // Materialize a Set once at compile time — `Array.includes` is O(n)
       // per element check and `:scope` runs against every candidate.
@@ -257,63 +303,23 @@ export function compilePseudo<Node, ElementNode extends Node>(
       return (p == null || !adapter.isTag(p as any)) && next(e)
     }
   }
-  if (token.type === 'pseudo' && STATEFUL_PSEUDOS.has(name)) {
-    // Stateful pseudos — without a real DOM we treat them as always-false
-    // (matches css-select's `xmlMode` defaults). Consumers who need real
-    // matching can pass `options.pseudos[name]` callbacks.
-    if (options.pseudos && options.pseudos[name]) {
-      const ext = options.pseudos[name]
-      if (typeof ext === 'function')
-        return e => ext(e, undefined) && next(e)
-    }
-    return _ => { void _; return false }
-  }
-
-  // -------- pseudo-elements --------
-  if (token.type === 'pseudo-element') {
-    // We don't model pseudo-elements; treat as no-op pass-through filter
-    // (matches css-select's behaviour for ::before/::after/etc.).
-    return next
-  }
-
-  // -------- caller-provided extensions --------
-  if (options.pseudos && options.pseudos[name]) {
-    const ext = options.pseudos[name]
-    if (typeof ext === 'function') {
-      return e => ext(e, typeof data === 'string' ? data : undefined) && next(e)
-    }
-    if (typeof ext === 'string') {
-      // Compile the alias selector string with `compileGeneric` so commas
-      // (selector lists) are handled correctly. Previously this routed
-      // through a stubbed `parseRaw` that always returned `[]`, which
-      // silently caused string-aliased pseudos to never match.
-      const aliasGroups = parseSelectorString(ext)
-      const re = compileGeneric(aliasGroups, options)
-      return e => re(e) && next(e)
-    }
-  }
-
-  // unknown — fail closed
+  // Unknown, or something only a browser knows, such as `:focus`.
   return _ => { void _; return false }
 }
 
 
 function parseAnPlusB(s: string): { a: number, b: number } | null {
-  const trimmed = s.trim()
-  if (trimmed === 'odd')
+  const text = s.trim().toLowerCase()
+  if (text === 'odd')
     return { a: 2, b: 1 }
-  if (trimmed === 'even')
+  if (text === 'even')
     return { a: 2, b: 0 }
-  const m = /^([+-]?\d*)n([+-]\d+)?$/.exec(trimmed.replace(/\s+/g, ''))
+  const m = /^([+-]?\d*)n(?:\s*([+-])\s*(\d+))?$/.exec(text)
   if (m) {
     const a = m[1] === '' || m[1] === '+' ? 1 : m[1] === '-' ? -1 : Number(m[1])
-    const b = m[2] ? Number(m[2]) : 0
-    return { a, b }
+    return { a, b: m[3] ? Number(m[2] + m[3]) : 0 }
   }
-  const num = Number(trimmed)
-  if (!Number.isNaN(num))
-    return { a: 0, b: num }
-  return null
+  return /^[+-]?\d+$/.test(text) ? { a: 0, b: Number(text) } : null
 }
 
 function compileNth<Node, ElementNode extends Node>(
@@ -321,7 +327,10 @@ function compileNth<Node, ElementNode extends Node>(
   kind: string,
   options: Options<Node, ElementNode>,
 ): (e: ElementNode) => boolean {
-  const ab = parseAnPlusB(arg)
+  // `2n + 1 of .a` counts only what matches `.a`.
+  const [, position, of] = /^(.*?)(?:\sof\s+([^]*))?$/i.exec(arg)!
+  const filter = of === undefined ? null : compileGeneric(parseSelectorString(of), options)
+  const ab = parseAnPlusB(position!)
   if (!ab)
     return () => false
   const { a, b } = ab
@@ -340,6 +349,8 @@ function compileNth<Node, ElementNode extends Node>(
       if (!adapter.isTag(s))
         continue
       if (ofType && adapter.getName(s as any) !== tag)
+        continue
+      if (filter && !filter(s))
         continue
       total++
       if (s === e)

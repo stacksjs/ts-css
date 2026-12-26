@@ -33,15 +33,24 @@ function containsWsToken(haystack: string, needle: string): boolean {
   return false
 }
 
-// eslint-disable-next-line pickier/no-unused-vars
-function caseInsensitive(value: string, attr: AttributeSelectorNode, options: Options<unknown, any>): boolean {
-  if (attr.ignoreCase === true)
-    return true
-  if (attr.ignoreCase === false)
-    return false
+/** Attributes whose values HTML compares without regard to case. */
+const CASE_INSENSITIVE_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'accept', 'accept-charset', 'align', 'alink', 'axis', 'bgcolor', 'charset',
+  'checked', 'clear', 'codetype', 'color', 'compact', 'declare', 'defer',
+  'dir', 'direction', 'disabled', 'enctype', 'face', 'frame', 'hreflang',
+  'http-equiv', 'lang', 'language', 'link', 'media', 'method', 'multiple',
+  'nohref', 'noresize', 'noshade', 'nowrap', 'readonly', 'rel', 'rev',
+  'rules', 'scope', 'scrolling', 'selected', 'shape', 'target', 'text',
+  'type', 'valign', 'valuetype', 'vlink',
+])
+
+function caseInsensitive(attr: AttributeSelectorNode, options: Options<any, any>): boolean {
+  if (typeof attr.ignoreCase === 'boolean')
+    return attr.ignoreCase
+  // `.a` and `#a`, unlike `[class~=a]`, depend on the document's mode.
   if (attr.ignoreCase === 'quirks')
-    return !options.xmlMode
-  return false
+    return options.quirksMode === true
+  return !options.xmlMode && CASE_INSENSITIVE_ATTRIBUTES.has(attr.name)
 }
 
 export function compileAttribute<Node, ElementNode extends Node>(
@@ -53,7 +62,7 @@ export function compileAttribute<Node, ElementNode extends Node>(
   const action = selector.action
   const name = selector.name
   let value = selector.value
-  const ci = caseInsensitive(value, selector, options as any)
+  const ci = caseInsensitive(selector, options)
   if (ci)
     value = value.toLowerCase()
   return wrap(action, name, value, ci, adapter, next)
@@ -99,6 +108,9 @@ function wrap<Node, ElementNode extends Node>(
       }
 
     case 'not':
+      // `[a!=""]` asks for an attribute with something in it.
+      if (value === '')
+        return e => !!adapter.getAttributeValue(e, name) && next(e)
       return (e) => {
         const v = adapter.getAttributeValue(e, name)
         if (v == null)
