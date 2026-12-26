@@ -1,6 +1,7 @@
 /**
  * Value formatting helpers shared by the generator and the rule modules.
  */
+import { table } from './table'
 
 /**
  * Render `num / denom` as a CSS percentage.
@@ -41,4 +42,28 @@ export function negate(value: string): string {
   if (value === '0' || value.startsWith('-'))
     return value
   return value.includes('(') ? `calc(${value} * -1)` : `-${value}`
+}
+
+/** A step of the spacing scale, a quarter rem: `4.5` is `1.125rem`. */
+export function spacingStep(token: string): string | undefined {
+  return isNumber(token) ? `${formatNumber(Number(token) * 0.25)}rem` : undefined
+}
+
+/** Digits with an optional fraction, as in `opacity-2.5`. No sign, no unit. */
+export function isNumber(token: string): boolean {
+  return /^\d+(?:\.\d+)?$/.test(token)
+}
+
+export const LINE_HEIGHTS: Record<string, string> = table({
+  none: '1',
+  tight: '1.25',
+  snug: '1.375',
+  normal: '1.5',
+  relaxed: '1.625',
+  loose: '2',
+})
+
+/** `12`, but not `0`: how many of something there are, or which one it is. */
+export function isCount(token: string): boolean {
+  return /^\d*[1-9]\d*$/.test(token)
 }
