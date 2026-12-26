@@ -104,7 +104,7 @@ await writeCSS(result.css, './custom/path/output.css')
 
 ### `writeTransformedFiles(transformedFiles: Map<string, string>): Promise<void>`
 
-Write transformed files to disk (used with compile class transformer).
+Write each file to the path it has in the map. The paths in `BuildResult.transformedFiles` are those of the source files, so give them another directory, or use `buildAndWrite`, which writes copies to `compileClass.outDir`.
 
 **Parameters:**
 
@@ -125,7 +125,8 @@ const result = await build({
 })
 
 if (result.transformedFiles) {
-  await writeTransformedFiles(result.transformedFiles)
+  const copies = Array.from(result.transformedFiles, ([path, content]) => [`./build/${path}`, content] as const)
+  await writeTransformedFiles(new Map(copies))
 }
 ```
 
@@ -231,7 +232,7 @@ new Scanner(
 
 #### `scan(): Promise<{ classes: Set<string>, transformedFiles: Map<string, string> }>` Scan files and extract utility classes.
 
-**Returns:**Object with:
+**Returns:** Object with:
 
 - `classes` - Set of found utility classes
 - `transformedFiles` - Map of transformed files (if transformer provided)
