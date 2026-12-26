@@ -1,15 +1,18 @@
 import type { UtilityRule } from './rules'
+import type { CssConfig } from './types'
 import { FONT_VARIANT_LIGATURES, FONT_VARIANT_NUMERIC } from './composed'
-import { resolveColorValue, themeColorValue } from './rules'
-import { negate } from './format'
+import { utilityColor, valueKind } from './color'
+import { isCount, isNumber, LINE_HEIGHTS, negate, spacingStep } from './format'
+import { pixels, setAll, signedPixels, signedSpacing } from './lengths'
+import { own, table } from './table'
 
-const FONT_STYLE_STYLES: Record<string, string> = {
+const FONT_STYLE_STYLES: Record<string, string> = table({
   'italic': 'italic',
   'not-italic': 'normal',
-}
+})
 
 // The variable each kind of figure goes into; two of a kind replace each other.
-const FONT_VARIANT_NUMERIC_VARIABLES: Record<string, string> = {
+const FONT_VARIANT_NUMERIC_VARIABLES: Record<string, string> = table({
   'ordinal': '--tc-numeric-ordinal',
   'slashed-zero': '--tc-numeric-zero',
   'lining-nums': '--tc-numeric-figure',
@@ -18,41 +21,41 @@ const FONT_VARIANT_NUMERIC_VARIABLES: Record<string, string> = {
   'tabular-nums': '--tc-numeric-spacing',
   'diagonal-fractions': '--tc-numeric-fraction',
   'stacked-fractions': '--tc-numeric-fraction',
-}
+})
 
-const LIST_STYLE_POSITION_POSITIONS: Record<string, string> = {
+const LIST_STYLE_POSITION_POSITIONS: Record<string, string> = table({
   'list-inside': 'inside',
   'list-outside': 'outside',
-}
+})
 
-const LIST_STYLE_TYPE_TYPES: Record<string, string> = {
+const LIST_STYLE_TYPE_TYPES: Record<string, string> = table({
   none: 'none',
   disc: 'disc',
   decimal: 'decimal',
-}
+})
 
-const TEXT_DECORATION_DECORATIONS: Record<string, string> = {
+const TEXT_DECORATION_DECORATIONS: Record<string, string> = table({
   'underline': 'underline',
   'overline': 'overline',
   'line-through': 'line-through',
   'no-underline': 'none',
-}
+})
 
-const TEXT_TRANSFORM_TRANSFORMS: Record<string, string> = {
+const TEXT_TRANSFORM_TRANSFORMS: Record<string, string> = table({
   'uppercase': 'uppercase',
   'lowercase': 'lowercase',
   'capitalize': 'capitalize',
   'normal-case': 'none',
-}
+})
 
-const TEXT_WRAP_WRAPS: Record<string, string> = {
+const TEXT_WRAP_WRAPS: Record<string, string> = table({
   'text-wrap': 'wrap',
   'text-nowrap': 'nowrap',
   'text-balance': 'balance',
   'text-pretty': 'pretty',
-}
+})
 
-const VERTICAL_ALIGN_ALIGNS: Record<string, string> = {
+const VERTICAL_ALIGN_ALIGNS: Record<string, string> = table({
   'align-baseline': 'baseline',
   'align-top': 'top',
   'align-middle': 'middle',
@@ -61,46 +64,46 @@ const VERTICAL_ALIGN_ALIGNS: Record<string, string> = {
   'align-text-bottom': 'text-bottom',
   'align-sub': 'sub',
   'align-super': 'super',
-}
+})
 
-const WHITE_SPACE_SPACES: Record<string, string> = {
+const WHITE_SPACE_SPACES: Record<string, string> = table({
   'whitespace-normal': 'normal',
   'whitespace-nowrap': 'nowrap',
   'whitespace-pre': 'pre',
   'whitespace-pre-line': 'pre-line',
   'whitespace-pre-wrap': 'pre-wrap',
   'whitespace-break-spaces': 'break-spaces',
-}
+})
 
-const WORD_BREAK_BREAKS: Record<string, string> = {
+const WORD_BREAK_BREAKS: Record<string, string> = table({
   'break-all': 'break-all',
   'break-keep': 'keep-all',
-}
+})
 
-const HYPHENS_VALUES: Record<string, string> = {
+const HYPHENS_VALUES: Record<string, string> = table({
   'hyphens-none': 'none',
   'hyphens-manual': 'manual',
   'hyphens-auto': 'auto',
-}
+})
 
-const WRITING_MODE_VALUES: Record<string, string> = {
+const WRITING_MODE_VALUES: Record<string, string> = table({
   'writing-horizontal-tb': 'horizontal-tb',
   'writing-vertical-rl': 'vertical-rl',
   'writing-vertical-lr': 'vertical-lr',
-}
+})
 
-const TEXT_ORIENTATION_VALUES: Record<string, string> = {
+const TEXT_ORIENTATION_VALUES: Record<string, string> = table({
   'text-orientation-mixed': 'mixed',
   'text-orientation-upright': 'upright',
   'text-orientation-sideways': 'sideways',
-}
+})
 
-const DIRECTION_VALUES: Record<string, string> = {
+const DIRECTION_VALUES: Record<string, string> = table({
   'direction-ltr': 'ltr',
   'direction-rtl': 'rtl',
-}
+})
 
-const FONT_VARIANT_CAPS_VALUES: Record<string, string> = {
+const FONT_VARIANT_CAPS_VALUES: Record<string, string> = table({
   'small-caps': 'small-caps',
   'all-small-caps': 'all-small-caps',
   'petite-caps': 'petite-caps',
@@ -108,14 +111,14 @@ const FONT_VARIANT_CAPS_VALUES: Record<string, string> = {
   'unicase': 'unicase',
   'titling-caps': 'titling-caps',
   'normal-caps': 'normal',
-}
+})
 
-const FONT_VARIANT_LIGATURES_VALUES: Record<string, string> = {
+const FONT_VARIANT_LIGATURES_VALUES: Record<string, string> = table({
   'ligatures-normal': 'normal',
   'ligatures-none': 'none',
-}
+})
 
-const FONT_VARIANT_LIGATURES_VARIABLES: Record<string, string> = {
+const FONT_VARIANT_LIGATURES_VARIABLES: Record<string, string> = table({
   'common-ligatures': '--tc-ligatures-common',
   'no-common-ligatures': '--tc-ligatures-common',
   'discretionary-ligatures': '--tc-ligatures-discretionary',
@@ -124,32 +127,30 @@ const FONT_VARIANT_LIGATURES_VARIABLES: Record<string, string> = {
   'no-historical-ligatures': '--tc-ligatures-historical',
   'contextual': '--tc-ligatures-contextual',
   'no-contextual': '--tc-ligatures-contextual',
-}
+})
 
 
 // Typography utilities
 
 export const fontFamilyRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'font' && parsed.value) {
-    const family = config.theme.fontFamily[parsed.value]
-    if (family) {
-      return { 'font-family': family.join(', ') }
-    }
-  }
+  if (parsed.utility !== 'font' || !parsed.value)
+    return undefined
+  return setAll(['font-family'], own(config.theme.fontFamily, parsed.value)?.join(', '))
 }
 
+const FONT_SMOOTHING_VALUES: Record<string, Record<string, string>> = table({
+  'antialiased': {
+    '-webkit-font-smoothing': 'antialiased',
+    '-moz-osx-font-smoothing': 'grayscale',
+  },
+  'subpixel-antialiased': {
+    '-webkit-font-smoothing': 'auto',
+    '-moz-osx-font-smoothing': 'auto',
+  },
+})
+
 export const fontSmoothingRule: UtilityRule = (parsed) => {
-  const values: Record<string, Record<string, string>> = {
-    'antialiased': {
-      '-webkit-font-smoothing': 'antialiased',
-      '-moz-osx-font-smoothing': 'grayscale',
-    },
-    'subpixel-antialiased': {
-      '-webkit-font-smoothing': 'auto',
-      '-moz-osx-font-smoothing': 'auto',
-    },
-  }
-  return values[parsed.base]
+  return FONT_SMOOTHING_VALUES[parsed.base]
 }
 
 export const fontStyleRule: UtilityRule = (parsed) => {
@@ -176,29 +177,26 @@ export const fontVariantNumericRule: UtilityRule = (parsed) => {
   return variable ? { [variable]: parsed.base, 'font-variant-numeric': FONT_VARIANT_NUMERIC } : undefined
 }
 
+const LETTER_SPACING_VALUES: Record<string, string> = table({
+  tighter: '-0.05em',
+  tight: '-0.025em',
+  normal: '0em',
+  wide: '0.025em',
+  wider: '0.05em',
+  widest: '0.1em',
+})
+
 export const letterSpacingRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'tracking') {
-    const values: Record<string, string> = {
-      tighter: '-0.05em',
-      tight: '-0.025em',
-      normal: '0em',
-      wide: '0.025em',
-      wider: '0.05em',
-      widest: '0.1em',
-    }
-    if (!parsed.value) {
-      return undefined
-    }
-    if (parsed.arbitrary)
-      return { 'letter-spacing': parsed.value }
-    // Handle negative values (named scale only: -tracking-wide)
-    if (parsed.value.startsWith('-')) {
-      const positiveValue = parsed.value.slice(1)
-      return values[positiveValue] ? { 'letter-spacing': `-${values[positiveValue]}` } : undefined
-    }
-    // Unknown words are rejected — `letter-spacing: foo` is not a declaration.
-    return values[parsed.value] ? { 'letter-spacing': values[parsed.value] } : undefined
-  }
+  if (parsed.utility !== 'tracking' || !parsed.value)
+    return undefined
+  if (parsed.arbitrary)
+    return { 'letter-spacing': parsed.value }
+  const negative = parsed.value.startsWith('-')
+  const spacing = LETTER_SPACING_VALUES[negative ? parsed.value.slice(1) : parsed.value]
+  if (spacing === undefined)
+    return undefined
+  // The opposite of `tight` is wider; two minus signs would be invalid.
+  return { 'letter-spacing': !negative ? spacing : spacing.startsWith('-') ? spacing.slice(1) : negate(spacing) }
 }
 
 export const lineClampRule: UtilityRule = (parsed) => {
@@ -213,7 +211,7 @@ export const lineClampRule: UtilityRule = (parsed) => {
       }
     }
     // A clamp is a line count: integers or arbitrary values only
-    if (!parsed.arbitrary && !/^\d+$/.test(parsed.value))
+    if (!parsed.arbitrary && !isCount(parsed.value))
       return undefined
     return {
       'overflow': 'hidden',
@@ -224,151 +222,90 @@ export const lineClampRule: UtilityRule = (parsed) => {
   }
 }
 
+/** `list-image-none`, `list-image-[url(/dot.svg)]`. */
 export const listStyleImageRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'list-image' && parsed.value) {
-    if (parsed.value === 'none')
-      return { 'list-style-image': 'none' }
-    // Arbitrary values already carry their own function — wrapping them again
-    // produced `url(url(/img.png))`. Only a bare path needs the url() wrapper.
-    if (parsed.arbitrary)
-      return { 'list-style-image': parsed.value }
-    return { 'list-style-image': `url(${parsed.value})` }
-  }
+  if (parsed.utility !== 'list-image' || !parsed.value)
+    return undefined
+  return parsed.arbitrary || parsed.value === 'none' ? { 'list-style-image': parsed.value } : undefined
 }
 
 export const listStylePositionRule: UtilityRule = (parsed) => {
   return LIST_STYLE_POSITION_POSITIONS[parsed.base] ? { 'list-style-position': LIST_STYLE_POSITION_POSITIONS[parsed.base] } : undefined
 }
 
+/**
+ * Any other word is not a list style: `list-item` is a display value, which
+ * displayRule has.
+ */
 export const listStyleTypeRule: UtilityRule = (parsed) => {
   if (parsed.utility !== 'list' || !parsed.value)
     return undefined
-  // Only match recognized list-style-type values. Returning the raw value as
-  // a fallback turned `list-item` (which is `display: list-item`, handled by
-  // displayRule) into an invalid `list-style-type: item` rule and shadowed
-  // the display utility entirely.
-  return LIST_STYLE_TYPE_TYPES[parsed.value] ? { 'list-style-type': LIST_STYLE_TYPE_TYPES[parsed.value] } : undefined
+  return setAll(['list-style-type'], parsed.arbitrary ? parsed.value : LIST_STYLE_TYPE_TYPES[parsed.value])
 }
 
+const TEXT_DECORATION_STYLES: Record<string, string> = table({
+  solid: 'solid',
+  double: 'double',
+  dotted: 'dotted',
+  dashed: 'dashed',
+  wavy: 'wavy',
+})
+
+/** `underline`, `decoration-wavy`, `decoration-2`, `decoration-red-500/50`. */
 export const textDecorationRule: UtilityRule = (parsed, config) => {
-  if (TEXT_DECORATION_DECORATIONS[parsed.base]) {
-    return { 'text-decoration-line': TEXT_DECORATION_DECORATIONS[parsed.base] } as Record<string, string>
-  }
-
-  if (parsed.utility === 'decoration' && parsed.value) {
-    const styles: Record<string, string> = {
-      solid: 'solid',
-      double: 'double',
-      dotted: 'dotted',
-      dashed: 'dashed',
-      wavy: 'wavy',
-    }
-
-    // Check if it's a style
-    if (styles[parsed.value]) {
-      return { 'text-decoration-style': styles[parsed.value] } as Record<string, string>
-    }
-
-    // Check if it's a thickness
-    const thicknesses: Record<string, string> = {
-      'auto': 'auto',
-      'from-font': 'from-font',
-      '0': '0px',
-      '1': '1px',
-      '2': '2px',
-      '4': '4px',
-      '8': '8px',
-    }
-    if (thicknesses[parsed.value]) {
-      return { 'text-decoration-thickness': thicknesses[parsed.value] } as Record<string, string>
-    }
-
-    // Handle arbitrary thickness
-    if (parsed.arbitrary) {
-      return { 'text-decoration-thickness': parsed.value } as Record<string, string>
-    }
-
-    // Otherwise treat it as a color: decoration-blue-500, decoration-white/50
-    const color = resolveColorValue(parsed.value, config, parsed.modifierArbitrary)
-    if (color) {
-      return { 'text-decoration-color': color } as Record<string, string>
-    }
-
-    // Unknown words are not colors — the fallback leaked decoration-foo
-    // into text-decoration-color verbatim. (Arbitrary values were already
-    // consumed by the thickness/color branches above.)
+  const line = TEXT_DECORATION_DECORATIONS[parsed.base]
+  if (line)
+    return { 'text-decoration-line': line }
+  if (parsed.utility !== 'decoration' || !parsed.value)
     return undefined
-  }
 
-  return undefined
+  const { value } = parsed
+  if (parsed.arbitrary) {
+    return parsed.modified || valueKind(parsed, value) === 'color'
+      ? setAll(['text-decoration-color'], utilityColor(parsed, config))
+      : { 'text-decoration-thickness': value }
+  }
+  if (TEXT_DECORATION_STYLES[value])
+    return { 'text-decoration-style': TEXT_DECORATION_STYLES[value] }
+  if (value === 'auto' || value === 'from-font' || isNumber(value))
+    return { 'text-decoration-thickness': pixels(parsed) ?? value }
+  return setAll(['text-decoration-color'], utilityColor(parsed, config))
 }
 
 export const underlineOffsetRule: UtilityRule = (parsed) => {
-  if (parsed.utility === 'underline-offset' && parsed.value) {
-    const offsets: Record<string, string> = {
-      auto: 'auto',
-      0: '0px',
-      1: '1px',
-      2: '2px',
-      4: '4px',
-      8: '8px',
-    }
-    if (offsets[parsed.value])
-      return { 'text-underline-offset': offsets[parsed.value] }
-    if (parsed.arbitrary)
-      return { 'text-underline-offset': parsed.value }
-    // Off-scale numbers keep the px scale; unknown words are rejected
-    if (/^\d+(?:\.\d+)?$/.test(parsed.value))
-      return { 'text-underline-offset': `${parsed.value}px` }
+  if (parsed.utility !== 'underline-offset' || !parsed.value)
     return undefined
-  }
+  return setAll(['text-underline-offset'], parsed.value === 'auto' ? 'auto' : signedPixels(parsed))
 }
 
 export const textTransformRule: UtilityRule = (parsed) => {
   return TEXT_TRANSFORM_TRANSFORMS[parsed.base] ? { 'text-transform': TEXT_TRANSFORM_TRANSFORMS[parsed.base] } : undefined
 }
 
+const TEXT_OVERFLOW_OVERFLOWS: Record<string, Record<string, string>> = table({
+  'truncate': {
+    'overflow': 'hidden',
+    'text-overflow': 'ellipsis',
+    'white-space': 'nowrap',
+  },
+  'text-ellipsis': { 'text-overflow': 'ellipsis' },
+  'text-clip': { 'text-overflow': 'clip' },
+})
+
 export const textOverflowRule: UtilityRule = (parsed) => {
-  const overflows: Record<string, Record<string, string>> = {
-    'truncate': {
-      'overflow': 'hidden',
-      'text-overflow': 'ellipsis',
-      'white-space': 'nowrap',
-    },
-    'text-ellipsis': { 'text-overflow': 'ellipsis' },
-    'text-clip': { 'text-overflow': 'clip' },
-  }
-  return overflows[parsed.base]
+  return TEXT_OVERFLOW_OVERFLOWS[parsed.base]
 }
 
 export const textWrapRule: UtilityRule = (parsed) => {
   return TEXT_WRAP_WRAPS[parsed.base] ? { 'text-wrap': TEXT_WRAP_WRAPS[parsed.base] } : undefined
 }
 
-export const textIndentRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'indent' && parsed.value) {
-    if (parsed.arbitrary)
-      return { 'text-indent': parsed.value }
-    // Theme scale or off-scale numbers (0.25rem steps); unknown words
-    // previously leaked into `text-indent` verbatim.
-    const resolve = (token: string): string | undefined => {
-      const hit = config.theme.spacing[token]
-      if (hit !== undefined)
-        return hit
-      if (/^\d+(?:\.\d+)?$/.test(token))
-        return `${Number.parseFloat(token) * 0.25}rem`
-      return undefined
-    }
-    if (parsed.value.startsWith('-')) {
-      const spacing = resolve(parsed.value.slice(1))
-      return spacing !== undefined ? { 'text-indent': negate(spacing) } : undefined
-    }
-    const spacing = resolve(parsed.value)
-    return spacing !== undefined ? { 'text-indent': spacing } : undefined
-  }
-}
+export const textIndentRule: UtilityRule = (parsed, config) =>
+  parsed.utility === 'indent' ? setAll(['text-indent'], signedSpacing(parsed, config)) : undefined
 
 export const verticalAlignRule: UtilityRule = (parsed) => {
+  if (parsed.utility === 'align' && parsed.arbitrary && parsed.value)
+    return { 'vertical-align': parsed.value }
   return VERTICAL_ALIGN_ALIGNS[parsed.base] ? { 'vertical-align': VERTICAL_ALIGN_ALIGNS[parsed.base] } : undefined
 }
 
@@ -389,17 +326,18 @@ export const wordBreakRule: UtilityRule = (parsed) => {
   return WORD_BREAK_BREAKS[parsed.base] ? { 'word-break': WORD_BREAK_BREAKS[parsed.base] } : undefined
 }
 
+const OVERFLOW_WRAP_WRAPS: Record<string, string> = table({
+  'overflow-wrap-normal': 'normal',
+  'overflow-wrap-break': 'break-word',
+  'overflow-wrap-anywhere': 'anywhere',
+  // Tailwind v4's shorter spelling of the same three values.
+  'wrap-normal': 'normal',
+  'wrap-break-word': 'break-word',
+  'wrap-anywhere': 'anywhere',
+})
+
 export const overflowWrapRule: UtilityRule = (parsed) => {
-  const wraps: Record<string, string> = {
-    'overflow-wrap-normal': 'normal',
-    'overflow-wrap-break': 'break-word',
-    'overflow-wrap-anywhere': 'anywhere',
-    // Tailwind v4's shorter spelling of the same three values.
-    'wrap-normal': 'normal',
-    'wrap-break-word': 'break-word',
-    'wrap-anywhere': 'anywhere',
-  }
-  return wraps[parsed.base] ? { 'overflow-wrap': wraps[parsed.base] } : undefined
+  return OVERFLOW_WRAP_WRAPS[parsed.base] ? { 'overflow-wrap': OVERFLOW_WRAP_WRAPS[parsed.base] } : undefined
 }
 
 /**
@@ -418,18 +356,19 @@ export const hyphensRule: UtilityRule = (parsed) => {
   return HYPHENS_VALUES[parsed.base] ? { hyphens: HYPHENS_VALUES[parsed.base] } : undefined
 }
 
+const CONTENT_VALUES: Record<string, string> = table({
+  none: 'none',
+})
+
 export const contentRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'content' && parsed.value) {
-    const values: Record<string, string> = {
-      none: 'none',
-    }
     // If value is already quoted or is a special value, use as-is
-    // Only none, already-quoted strings, and arbitrary values. Auto-quoting
+    // Only none, already-quoted strings, and arbitrary CONTENT_VALUES. Auto-quoting
     // bare words turned semantic class names like `content-wrapper` into
     // `content: "wrapper"`; align-content keywords (content-center, ...)
     // are handled by their own rule.
-    if (values[parsed.value] || parsed.value.startsWith('"') || parsed.value.startsWith('\'')) {
-      return { content: values[parsed.value] || parsed.value }
+    if (CONTENT_VALUES[parsed.value] || parsed.value.startsWith('"') || parsed.value.startsWith('\'')) {
+      return { content: CONTENT_VALUES[parsed.value] || parsed.value }
     }
     if (parsed.arbitrary)
       return { content: parsed.value }
@@ -437,39 +376,15 @@ export const contentRule: UtilityRule = (parsed) => {
   }
 }
 
-export const lineHeightRule: UtilityRule = (parsed, _config) => {
-  if (parsed.utility === 'leading') {
-    if (!parsed.value) {
-      return undefined
-    }
+/** The line height a token names: `tight`, or `6` for so many quarter rems. */
+export function lineHeightValue(token: string, config: CssConfig): string | undefined {
+  return own(config.theme.lineHeight, token) ?? LINE_HEIGHTS[token] ?? spacingStep(token)
+}
 
-    const lineHeights: Record<string, string> = {
-      none: '1',
-      tight: '1.25',
-      snug: '1.375',
-      normal: '1.5',
-      relaxed: '1.625',
-      loose: '2',
-      3: '.75rem',
-      4: '1rem',
-      5: '1.25rem',
-      6: '1.5rem',
-      7: '1.75rem',
-      8: '2rem',
-      9: '2.25rem',
-      10: '2.5rem',
-    }
-
-    if (lineHeights[parsed.value])
-      return { 'line-height': lineHeights[parsed.value] }
-    if (parsed.arbitrary)
-      return { 'line-height': parsed.value }
-    // Off-scale numbers keep the 0.25rem step (Tailwind v4 leading-<number>);
-    // unknown words previously leaked into `line-height` verbatim.
-    if (/^\d+(?:\.\d+)?$/.test(parsed.value))
-      return { 'line-height': `${Number.parseFloat(parsed.value) * 0.25}rem` }
+export const lineHeightRule: UtilityRule = (parsed, config) => {
+  if (parsed.utility !== 'leading' || !parsed.value)
     return undefined
-  }
+  return setAll(['line-height'], parsed.arbitrary ? parsed.value : lineHeightValue(parsed.value, config))
 }
 
 // Writing mode
@@ -488,66 +403,42 @@ export const directionRule: UtilityRule = (parsed) => {
 }
 
 // Text emphasis
+const TEXT_EMPHASIS_STYLES: Record<string, string> = table({
+  'none': 'none',
+  'filled': 'filled',
+  'open': 'open',
+  'dot': 'dot',
+  'circle': 'circle',
+  'double-circle': 'double-circle',
+  'triangle': 'triangle',
+  'sesame': 'sesame',
+})
+
 export const textEmphasisRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'text-emphasis' && parsed.value) {
-    const styles: Record<string, string> = {
-      'none': 'none',
-      'filled': 'filled',
-      'open': 'open',
-      'dot': 'dot',
-      'circle': 'circle',
-      'double-circle': 'double-circle',
-      'triangle': 'triangle',
-      'sesame': 'sesame',
-    }
-    if (styles[parsed.value])
-      return { 'text-emphasis': styles[parsed.value] }
+    if (TEXT_EMPHASIS_STYLES[parsed.value])
+      return { 'text-emphasis': TEXT_EMPHASIS_STYLES[parsed.value] }
     return parsed.arbitrary ? { 'text-emphasis': parsed.value } : undefined
   }
 }
 
-// Text emphasis color
-export const textEmphasisColorRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'text-emphasis-color' && parsed.value) {
-    const parts = parsed.value.split('-')
-    if (parts.length === 2) {
-      const [colorName, shade] = parts
-      const colorValue = config.theme.colors[colorName]
-      if (typeof colorValue === 'object' && colorValue[shade]) {
-        return { 'text-emphasis-color': themeColorValue(parsed.value, colorValue[shade], colorName, config.colorVariables) }
-      }
-    }
-    const directColor = config.theme.colors[parsed.value]
-    if (typeof directColor === 'string') {
-      return { 'text-emphasis-color': themeColorValue(parsed.value, directColor, parsed.value, config.colorVariables) }
-    }
-
-    // Nested color object referenced by its bare name → `DEFAULT` shade.
-    if (typeof directColor === 'object' && directColor !== null && typeof directColor.DEFAULT === 'string') {
-      return { 'text-emphasis-color': themeColorValue(parsed.value, directColor.DEFAULT, parsed.value, config.colorVariables) }
-    }
-  }
-}
+export const textEmphasisColorRule: UtilityRule = (parsed, config) =>
+  parsed.utility === 'text-emphasis-color' ? setAll(['text-emphasis-color'], utilityColor(parsed, config)) : undefined
 
 // Word spacing
+const WORD_SPACING_VALUES: Record<string, string> = table({
+  'tighter': '-0.05em',
+  'tight': '-0.025em',
+  'normal': 'normal',
+  'wide': '0.025em',
+  'wider': '0.05em',
+  'widest': '0.1em',
+})
+
 export const wordSpacingRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility === 'word-spacing' && parsed.value) {
-    const values: Record<string, string> = {
-      'tighter': '-0.05em',
-      'tight': '-0.025em',
-      'normal': 'normal',
-      'wide': '0.025em',
-      'wider': '0.05em',
-      'widest': '0.1em',
-    }
-    if (values[parsed.value])
-      return { 'word-spacing': values[parsed.value] }
-    if (config.theme.spacing[parsed.value])
-      return { 'word-spacing': config.theme.spacing[parsed.value] }
-    if (parsed.arbitrary)
-      return { 'word-spacing': parsed.value }
+  if (parsed.utility !== 'word-spacing' || !parsed.value)
     return undefined
-  }
+  return setAll(['word-spacing'], WORD_SPACING_VALUES[parsed.value] ?? signedSpacing(parsed, config))
 }
 
 // Font variant caps
