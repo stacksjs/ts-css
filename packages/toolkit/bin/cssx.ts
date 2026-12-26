@@ -1,15 +1,18 @@
 #!/usr/bin/env bun
 import type { CssConfig } from '../src/engine/types'
-import { existsSync, statSync, watch } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { unlink } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import process from 'node:process'
 import { Glob } from 'bun'
 import { CLI } from '@stacksjs/clapp'
 import { version } from '../package.json'
 import { build, buildAndWrite } from '../src/engine/build'
-import { config, getConfig } from '../src/engine/config'
+import { parseClass } from '../src/engine/parser'
 import { tailwindPreflight } from '../src/engine/preflight'
+import { loadProjectConfig } from '../src/engine/project'
+import { Watcher } from '../src/engine/watcher'
+import { run } from './run'
 
 const cli = new CLI('cssx')
 
@@ -23,7 +26,7 @@ interface BuildOptions extends GlobalOptions {
   minify?: boolean
   watch?: boolean
   content?: string
-  noPreflight?: boolean
+  preflight?: boolean
 }
 
 interface InitOptions {
@@ -32,50 +35,35 @@ interface InitOptions {
 
 interface AnalyzeOptions extends GlobalOptions {
   json?: boolean
-  top?: number
+  top?: string | number
 }
 
-/**
- * Load custom config if specified
-*/
-async function loadCustomConfig(configPath?: string): Promise<CssConfig> {
-  if (configPath) {
-    // Resolve against cwd — a bare `import('./x.ts')` resolves relative to
-    // this module inside the installed package, so the documented
-    // `--config ./css.config.ts` form never found the project's file.
-    const absolutePath = resolve(process.cwd(), configPath)
-    if (!existsSync(absolutePath)) {
-      console.error(`❌ Config file not found: ${absolutePath}`)
-      process.exit(1)
-    }
-    try {
-      const customConfig = await import(absolutePath)
-      return { ...config, ...(customConfig.default || customConfig) }
-    }
-    catch (error) {
-      console.error(`❌ Failed to load config file: ${absolutePath}`)
-      console.error(error)
-      process.exit(1)
-    }
-  }
-  // No --config: auto-discover css.config.{ts,js,...} in cwd via
-  // bunfig, so a project's output/content/theme/safelist are honored.
-  return getConfig()
+interface Project {
+  config: CssConfig
+  /** Where it was read from. */
+  path?: string
 }
 
-/**
- * Resolve the config file path in play (explicit --config or the
- * auto-discovered css.config.* in cwd), if any.
-*/
-function resolveConfigPath(configPath?: string): string | null {
-  if (configPath)
-    return resolve(process.cwd(), configPath)
-  for (const candidate of ['css.config.ts', 'css.config.js', 'css.config.mjs']) {
-    const abs = resolve(process.cwd(), candidate)
-    if (existsSync(abs))
-      return abs
+/** The project's config, or undefined once it was reported why there is none. */
+async function tryLoadProject(options: BuildOptions): Promise<Project | undefined> {
+  if (options.config && !existsSync(options.config)) {
+    console.error(`❌ Config file not found: ${resolve(options.config)}`)
+    return undefined
   }
-  return null
+  try {
+    const { config, path, unknown } = await loadProjectConfig(options.config)
+    for (const name of unknown)
+      console.warn(`⚠️  ${relative('.', path!)}: unknown setting \`${name}\``)
+    return { config: mergeConfig(config, options), path }
+  }
+  catch (error) {
+    console.error('❌ Failed to load config file:', error instanceof Error ? error.message : error)
+    return undefined
+  }
+}
+
+async function loadProject(options: BuildOptions): Promise<Project> {
+  return await tryLoadProject(options) ?? process.exit(1)
 }
 
 /**
@@ -88,22 +76,15 @@ function mergeConfig(baseConfig: CssConfig, options: BuildOptions): CssConfig {
     minify: options.minify ?? baseConfig.minify,
     content: options.content ? [options.content] : baseConfig.content,
     verbose: options.verbose ?? baseConfig.verbose,
-    // clapp exposes --no-preflight as preflight: false; keep the declared
-    // noPreflight form working too. The flag was previously declared but
-    // never read, so it silently did nothing.
-    includePreflight: options.noPreflight === true || (options as { preflight?: boolean }).preflight === false
-      ? false
-      : baseConfig.includePreflight,
+    includePreflight: options.preflight === false ? false : baseConfig.includePreflight,
   }
 }
 
 /**
- * Run the build process
+ * Run the build process. Returns whether it succeeded.
 */
-async function runBuild(buildConfig: CssConfig, options: BuildOptions): Promise<void> {
-  // Honor verbose from the config file too — the field was typed and
-  // merged but only the CLI flag was ever read.
-  const verbose = options.verbose ?? buildConfig.verbose ?? false
+async function runBuild(buildConfig: CssConfig): Promise<boolean> {
+  const verbose = buildConfig.verbose ?? false
   try {
     const startMsg = verbose ? '🚀 Building CSS (verbose mode)...' : '🚀 Building CSS...'
     console.log(startMsg)
@@ -152,100 +133,44 @@ async function runBuild(buildConfig: CssConfig, options: BuildOptions): Promise<
       const sizeKB = (file.size / 1024).toFixed(2)
       console.log(`📦 File size: ${sizeKB} KB`)
     }
+    return true
   }
   catch (error) {
-    console.error('❌ Build failed:', error)
-    if (verbose && error instanceof Error) {
-      console.error(error.stack)
-    }
-    process.exit(1)
+    console.error('❌ Build failed:', verbose || !(error instanceof Error) ? error : error.message)
+    return false
   }
 }
 
 /**
- * Setup file watching
+ * Build again whenever something it depends on changes, one build at a time.
 */
-function setupWatch(buildConfig: CssConfig, options: BuildOptions): void {
-  console.log('👀 Watching for changes...')
-
-  // Reload the config file on change — the watcher previously closed over
-  // the resolved config forever, so edits to css.config.ts (theme,
-  // content, safelist) were silently ignored until a restart. Re-imports
-  // are cache-busted with a query param since Bun caches module imports.
-  const configRef = { current: buildConfig }
-  const configPath = resolveConfigPath(options.config)
-  if (configPath) {
-    try {
-      watch(configPath, async () => {
-        try {
-          const fresh = await import(`${configPath}?t=${Date.now()}`)
-          configRef.current = mergeConfig({ ...config, ...(fresh.default || fresh) }, options)
-          console.log(`\n⚙️  ${configPath} changed, rebuilding with fresh config...`)
-          await runBuild(configRef.current, options)
-        }
-        catch (error) {
-          console.warn('⚠️  Failed to reload config:', error instanceof Error ? error.message : error)
-        }
-      })
+async function watchProject(options: BuildOptions, first: Project): Promise<void> {
+  // An edit can leave the config broken for a while. That does not end the
+  // watch: the last one that worked says what to look at.
+  let project = first
+  let current: Project | undefined = first
+  for (;;) {
+    const { config } = project
+    const extra = [project.path, options.config, config.input].filter(path => path !== undefined)
+    // Without a config yet, one may be added.
+    if (project.path === undefined)
+      extra.push('css.config.ts', 'css.config.js', 'css.config.mjs', 'css.config.json')
+    const watcher = new Watcher([...config.content, ...config.styles ?? []], extra)
+    // Taken first, so that nothing saved during the build is missed.
+    let before = await watcher.snapshot()
+    if (current) {
+      await runBuild(config)
+      // The build may write files its own patterns match.
+      const written = [...before.keys()].some(path => resolve(path) === resolve(config.output)) || config.compileClass?.enabled
+      if (written)
+        before = await watcher.snapshot()
     }
-    catch {
-      // config file not watchable — non-fatal
-    }
+    console.log(`\n👀 Watching: ${config.content.join(', ')}`)
+    const changed = await watcher.wait(before)
+    console.log(`\n📝 ${relative('.', changed)} changed, rebuilding...`)
+    current = await tryLoadProject(options)
+    project = current ?? project
   }
-
-  // Derive a real directory per content pattern. Splitting on '**' alone
-  // handed fs.watch glob strings ('src/*.html') or file paths, which throw
-  // ENOENT and killed the whole watcher on the first non-** pattern.
-  const watchDirs = new Set<string>()
-  for (const pattern of buildConfig.content) {
-    // Cut at the first glob metacharacter, then drop any filename remainder
-    const metaIdx = pattern.search(/[*?[{]/)
-    let dir = metaIdx === -1 ? pattern : pattern.slice(0, metaIdx)
-    if (metaIdx !== -1 || !existsSync(dir) || !statSync(dir).isDirectory()) {
-      dir = dir.slice(0, dir.lastIndexOf('/') + 1) || '.'
-    }
-    // Walk up to the nearest existing directory
-    while (dir !== '.' && dir !== '/' && !existsSync(dir)) {
-      const parent = dirname(dir)
-      if (parent === dir)
-        break
-      dir = parent
-    }
-    if (existsSync(dir)) {
-      watchDirs.add(dir)
-    }
-    else {
-      console.warn(`⚠️  Skipping watch for missing path: ${pattern}`)
-    }
-  }
-
-  // Debounce: one save fires multiple fs events (rename + change); without
-  // coalescing each triggered its own concurrent rebuild.
-  let rebuildTimer: ReturnType<typeof setTimeout> | null = null
-  const scheduleRebuild = (filename: string): void => {
-    if (rebuildTimer)
-      clearTimeout(rebuildTimer)
-    rebuildTimer = setTimeout(async () => {
-      rebuildTimer = null
-      console.log(`\n📝 ${filename} changed, rebuilding...`)
-      await runBuild(configRef.current, options)
-    }, 50)
-  }
-
-  for (const dir of watchDirs) {
-    try {
-      watch(dir, { recursive: true }, (_eventType, filename) => {
-        if (filename && /\.(?:html|js|ts|jsx|tsx|stx)$/.test(filename)) {
-          scheduleRebuild(filename)
-        }
-      })
-    }
-    catch (error) {
-      console.warn(`⚠️  Could not watch ${dir}:`, error instanceof Error ? error.message : error)
-    }
-  }
-
-  console.log(`\n👀 Watching: ${Array.from(watchDirs).join(', ')}`)
 }
 
 // Build command
@@ -264,16 +189,11 @@ cli
   .example('cssx build --verbose')
   .example('cssx build --config ./custom.config.ts')
   .action(async (options: BuildOptions) => {
-    const baseConfig = await loadCustomConfig(options.config)
-    const buildConfig = mergeConfig(baseConfig, options)
-
-    await runBuild(buildConfig, options)
-
-    // watch: true from the config file works like --watch (the field was
-    // typed and scaffolded by init but never read).
-    if (options.watch || buildConfig.watch) {
-      setupWatch(buildConfig, options)
-    }
+    const project = await loadProject(options)
+    if (options.watch || project.config.watch)
+      await watchProject(options, project)
+    else if (!await runBuild(project.config))
+      process.exitCode = 1
   })
 
 // Watch command (alias for build --watch)
@@ -284,15 +204,12 @@ cli
   .option('--content <pattern>', 'Content file pattern')
   .option('--config <path>', 'Path to config file')
   .option('--verbose', 'Show detailed output')
+  .option('--no-preflight', 'Skip preflight CSS')
   .example('cssx watch')
   .example('cssx watch --output ./dist/styles.css')
   .example('cssx watch --verbose')
   .action(async (options: BuildOptions) => {
-    const baseConfig = await loadCustomConfig(options.config)
-    const buildConfig = mergeConfig(baseConfig, options)
-
-    await runBuild(buildConfig, options)
-    setupWatch(buildConfig, options)
+    await watchProject(options, await loadProject(options))
   })
 
 // Init command - Create a config file
@@ -312,7 +229,7 @@ cli
     const defaultConfig = `import type { CssOptions } from '@stacksjs/ts-css/engine'
 
 const config = {
-  content: ['./src/**/*.{html,js,ts,jsx,tsx,stx}'],
+  content: ['./src/**/*.{html,js,ts,jsx,tsx,stx,vue,svelte,astro}'],
   output: './dist/styles.css',
   minify: false,
   watch: false,
@@ -345,8 +262,13 @@ cli
   .example('cssx analyze --top 20')
   .example('cssx analyze --json')
   .action(async (options: AnalyzeOptions) => {
+    const top = Number(options.top ?? 10)
+    if (!Number.isInteger(top) || top < 1) {
+      console.error(`❌ --top needs a number, not '${options.top}'`)
+      process.exit(1)
+    }
+    const { config: baseConfig } = await loadProject({ config: options.config })
     try {
-      const baseConfig = await loadCustomConfig(options.config)
 
       if (!options.json) {
         console.log('🔍 Analyzing utility classes...\n')
@@ -358,42 +280,36 @@ cli
       // reflects usage, not scan order (the classes set is de-duplicated).
       const counts = new Map<string, number>()
       for (const cls of result.classes) counts.set(cls, 0)
+      const files = new Set<string>()
       for (const pattern of baseConfig.content) {
-        const glob = new Glob(pattern)
-        for await (const file of glob.scan('.')) {
-          let content: string
-          try {
-            content = await Bun.file(file).text()
-          }
-          catch {
-            continue
-          }
-          for (const cls of result.classes) {
-            let idx = content.indexOf(cls)
-            while (idx !== -1) {
-              counts.set(cls, counts.get(cls)! + 1)
-              idx = content.indexOf(cls, idx + cls.length)
-            }
-          }
+        try {
+          for await (const file of new Glob(pattern).scan('.'))
+            files.add(file)
+        }
+        catch {
+          // Its directory does not exist, which the build has reported.
+        }
+      }
+      for (const file of files) {
+        let content: string
+        try {
+          content = await Bun.file(file).text()
+        }
+        catch {
+          continue
+        }
+        // Whole words: `p-4` is not used in `gap-4`.
+        for (const word of content.split(/[\s"'`]+/)) {
+          const count = counts.get(word)
+          if (count !== undefined)
+            counts.set(word, count + 1)
         }
       }
 
-      // Group classes by utility root: strip variants (last colon outside
-      // brackets), important markers, and negative signs; arbitrary
-      // properties group under 'arbitrary'. The old split('-')[0] put every
-      // negative utility in 'other' and arbitrary props under '[mask'.
+      // Group classes by utility: without variants, importance and sign.
+      // Arbitrary properties group under 'arbitrary'.
       const utilityRoot = (cls: string): string => {
-        let base = cls
-        const bracketIdx = base.indexOf('[')
-        const lastColon = base.lastIndexOf(':', bracketIdx === -1 ? base.length : bracketIdx)
-        if (lastColon !== -1)
-          base = base.slice(lastColon + 1)
-        if (base.startsWith('!'))
-          base = base.slice(1)
-        if (base.endsWith('!'))
-          base = base.slice(0, -1)
-        if (base.startsWith('-'))
-          base = base.slice(1)
+        const base = parseClass(cls).base.replace(/^-/, '')
         if (base.startsWith('['))
           return 'arbitrary'
         return base.split('-')[0] || 'other'
@@ -420,7 +336,7 @@ cli
         ),
         topClasses: [...counts.entries()]
           .sort((a, b) => b[1] - a[1])
-          .slice(0, options.top || 10)
+          .slice(0, top)
           .map(([cls, count]) => ({ class: cls, count })),
       }
 
@@ -432,11 +348,15 @@ cli
         console.log(`⏱️  Build time: ${stats.buildTime.toFixed(2)}ms`)
         console.log(`📦 Output size: ${(stats.outputSize / 1024).toFixed(2)} KB\n`)
 
-        console.log(`🏷️  Utility groups (top ${options.top}):`)
-        const topGroups = Object.entries(stats.utilityGroups).slice(0, options.top || 10)
+        console.log(`🏷️  Utility groups (top ${top}):`)
+        const topGroups = Object.entries(stats.utilityGroups).slice(0, top)
         for (const [utility, count] of topGroups) {
           console.log(`  ${utility.padEnd(20)} ${count} classes`)
         }
+
+        console.log(`\n🔝 Most used classes (top ${top}):`)
+        for (const { class: name, count } of stats.topClasses)
+          console.log(`  ${name.padEnd(20)} ${count}`)
 
         if (options.verbose) {
           console.log(`\n📋 All classes:`)
@@ -459,10 +379,12 @@ cli
   .option('--output <path>', 'Output CSS file path (defaults to the config output)')
   .example('cssx clean')
   .action(async (options: GlobalOptions & { output?: string }) => {
+    const { config: baseConfig } = await loadProject({ config: options.config, output: options.output })
+    if (baseConfig.input && resolve(baseConfig.input) === resolve(baseConfig.output)) {
+      console.error(`❌ Not removing ${baseConfig.output}: it is the input stylesheet`)
+      process.exit(1)
+    }
     try {
-      const baseConfig = await loadCustomConfig(options.config)
-      if (options.output)
-        baseConfig.output = options.output
 
       if (!existsSync(baseConfig.output)) {
         console.log('ℹ️  Output file does not exist')
@@ -513,5 +435,4 @@ cli
 cli.version(version)
 cli.help()
 
-// Parse arguments
-cli.parse()
+await run(cli)

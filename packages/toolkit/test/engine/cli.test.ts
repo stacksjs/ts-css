@@ -147,3 +147,150 @@ describe('public CLI entry and generated config', () => {
     }
   })
 })
+
+describe('a project on the command line', () => {
+  const root = join(import.meta.dir, '.cli-projects')
+  let count = 0
+
+  /** A new project with these files. */
+  async function project(files: Record<string, string>): Promise<string> {
+    const directory = join(root, String(count++))
+    for (const [path, content] of Object.entries(files))
+      await Bun.write(join(directory, path), content)
+    return directory
+  }
+  const read = (directory: string, path: string): Promise<string> => Bun.file(join(directory, path)).text()
+  const json = (config: object): string => JSON.stringify({ content: ['./src/*.html'], output: 'out.css', includePreflight: false, ...config })
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it.concurrent('reads a config the same way whether it is found or named', async () => {
+    const directory = await project({
+      'css.config.ts': `export default ${json({ theme: { colors: { brand: '#123456' } } })}`,
+      'src/a.html': '<p class="text-brand text-red-500">',
+    })
+    await runCli(['build'], directory)
+    const found = await read(directory, 'out.css')
+    await runCli(['build', '--config', 'css.config.ts'], directory)
+    expect(await read(directory, 'out.css')).toBe(found)
+    expect(found).toContain('#123456')
+    expect(found).toContain('oklch(')
+  })
+
+  it.concurrent('does not build with the defaults when the config is broken', async () => {
+    const directory = await project({ 'css.config.ts': 'export default { output: oops', 'src/a.html': '<p class="p-4">' })
+    const { exitCode, out } = await runCli(['build'], directory)
+    expect(exitCode).toBe(1)
+    expect(out).toContain('Failed to load config')
+    expect(await Bun.file(join(directory, 'dist/styles.css')).exists()).toBe(false)
+  })
+
+  it.concurrent('names settings that do not exist', async () => {
+    const directory = await project({ 'css.config.json': json({ ouput: 'x.css' }), 'src/a.html': '<p class="p-4">' })
+    expect((await runCli(['build'], directory)).out).toContain('css.config.json: unknown setting `ouput`')
+  })
+
+  it.concurrent('compiles classes into copies, so that every build finds them', async () => {
+    const source = '<p class=":tc: p-4 m-1">'
+    const directory = await project({ 'css.config.json': json({ output: 'dist/out.css', compileClass: { enabled: true } }), 'src/a.html': source })
+    await runCli(['build'], directory)
+    const css = await read(directory, 'dist/out.css')
+    expect(css).toContain('margin:0.25rem')
+    expect(await read(directory, 'src/a.html')).toBe(source)
+    expect(await read(directory, 'dist/src/a.html')).toMatch(/^<p class="tc-\w+">$/)
+    await runCli(['build'], directory)
+    expect(await read(directory, 'dist/out.css')).toBe(css)
+  })
+
+  it.concurrent('never replaces the input stylesheet', async () => {
+    const directory = await project({ 'css.config.json': json({ input: './app.css', output: 'x/../app.css' }), 'app.css': 'a{@apply p-4}', 'src/a.html': '' })
+    for (const command of ['build', 'clean'])
+      expect((await runCli([command], directory)).exitCode).toBe(1)
+    expect(await read(directory, 'app.css')).toBe('a{@apply p-4}')
+  })
+
+  it.concurrent('keeps imports of the input stylesheet on top', async () => {
+    const directory = await project({
+      'css.config.json': json({ input: 'app.css', minify: true }),
+      'app.css': '\uFEFF@import "x.css";\n\na { @apply p-4; }\n',
+      'src/a.html': '<p class="flex">',
+    })
+    await runCli(['build'], directory)
+    expect(await read(directory, 'out.css')).toMatch(/^@import "x\.css";\.flex\{display:flex\}\s*a\{padding:1rem\}$/)
+  })
+
+  it.concurrent('counts whole classes, and only real ones', async () => {
+    const directory = await project({ 'css.config.json': json({}), 'src/a.html': '<p class="p-4 gap-4 not-a-class"><p class="p-4 md:p-4">' })
+    const { out } = await runCli(['analyze', '--json'], directory)
+    const stats = JSON.parse(out)
+    expect(stats.totalClasses).toBe(3)
+    expect(stats.topClasses).toEqual([{ class: 'p-4', count: 2 }, { class: 'gap-4', count: 1 }, { class: 'md:p-4', count: 1 }])
+    expect(stats.utilityGroups).toEqual({ p: 2, gap: 1 })
+    expect((await runCli(['analyze', '--top', 'x'], directory)).exitCode).toBe(1)
+  })
+
+  it.concurrent('reports a wrong option without a stack trace', async () => {
+    const directory = await project({ 'src/a.html': '' })
+    const { exitCode, out } = await runCli(['build', '--bogus'], directory)
+    expect(exitCode).toBe(1)
+    expect(out).toContain('--bogus')
+    expect(out).not.toMatch(/^\s+at /m)
+  })
+
+  it.concurrent('keeps watching through new files and a broken config', async () => {
+    const directory = await project({
+      'css.config.json': json({ content: ['./src/**/*.vue'], input: 'app.css' }),
+      'src/a.vue': '<p class="p-1">',
+      'app.css': 'a{@apply m-1}',
+    })
+    const watching = Bun.spawn(['bun', CLI, 'watch'], { cwd: directory, stdout: 'ignore', stderr: 'ignore' })
+    const until = async (expected: string): Promise<void> => {
+      for (let i = 0; i < 80; i++) {
+        const file = Bun.file(join(directory, 'out.css'))
+        if (await file.exists() && (await file.text()).includes(expected))
+          return
+        await Bun.sleep(100)
+      }
+      throw new Error(`never built ${expected}`)
+    }
+    try {
+      await until('.p-1')
+      await Bun.write(join(directory, 'src/new/b.vue'), '<p class="p-2">')
+      await until('.p-2')
+      await Bun.write(join(directory, 'app.css'), 'a{@apply m-3}')
+      await until('.75rem')
+      await Bun.write(join(directory, 'css.config.json'), '{')
+      await Bun.sleep(400)
+      expect(watching.exitCode).toBeNull()
+      await Bun.write(join(directory, 'css.config.json'), json({ content: ['./src/**/*.vue'], safelist: ['p-7'] }))
+      await until('.p-7')
+    }
+    finally {
+      watching.kill()
+      await watching.exited
+    }
+  }, 40_000)
+})
+
+describe('ts-css', () => {
+  const TOOL = join(import.meta.dir, '..', '..', 'bin', 'cli.ts')
+
+  it.concurrent.each([
+    [['minify', '-'], 'a{color:red}'],
+    [['format', '-'], 'a{color:red}'],
+  ])('%j reads standard input', async (args, expected) => {
+    const proc = Bun.spawn(['bun', TOOL, ...args], { stdin: new Blob(['\uFEFFa { color: red }']), stdout: 'pipe', stderr: 'pipe' })
+    expect(await new Response(proc.stdout).text()).toBe(expected)
+  })
+
+  it.concurrent('writes to a file', async () => {
+    const output = join(import.meta.dir, '.cli-output.css')
+    const proc = Bun.spawn(['bun', TOOL, 'minify', '-', '--output', output], { stdin: new Blob(['a { color: red }']), stdout: 'pipe', stderr: 'pipe' })
+    expect(await new Response(proc.stdout).text()).toBe('')
+    await proc.exited
+    expect(await Bun.file(output).text()).toBe('a{color:red}')
+    await rm(output)
+  })
+})
