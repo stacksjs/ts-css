@@ -1,61 +1,83 @@
 /**
- * Within a declaration list, drop duplicates earlier in the list when the
- * later occurrence has equal or higher importance. Preserves the LAST
- * occurrence per property.
+ * Within a block, drop declarations that another one of the same property
+ * always replaces. A value that only some browsers know replaces nothing:
+ * the one before it is what the others use, as in
+ * `height: 100vh; height: 100dvh`.
  */
 
-import type { CssNode, Declaration } from '../../parse'
-import { walk } from '../../parse'
+import type { CssNode, Declaration, List, ListItem } from '../../parse'
+import { generate, walk } from '../../parse'
 
 export function dedupeDeclarations(ast: CssNode): void {
   walk(ast, (node) => {
-    if (node.type !== 'Block' && node.type !== 'DeclarationList')
+    if ((node.type !== 'Block' && node.type !== 'DeclarationList') || node.children.head === node.children.tail)
       return
-    if (!('children' in node) || !node.children)
-      return
-    const list = node.children as any
-    // Quick check: at least one Declaration AND a possibly-duplicating
-    // sibling. Single-decl (or no-decl) blocks are the common case for
-    // nested rules and skipping the Map allocation here is measurable.
-    let head = list.head
-    if (head == null || head.next == null)
-      return
-    // Pessimistic-but-cheap pre-scan that also confirms ≥2 declarations.
-    let declCount = 0
-    for (let it = head; it != null; it = it.next) {
-      if ((it.data as CssNode).type === 'Declaration') {
-        declCount++
-        if (declCount >= 2)
-          break
-      }
-    }
-    if (declCount < 2)
-      return
+    dedupe(node.children)
+  })
+}
 
-    const seen = new Map<string, { item: any, decl: Declaration }>()
-    const toRemove: any[] = []
-    for (let item = head; item != null; item = item.next) {
-      const data = item.data as CssNode
-      if (data.type !== 'Declaration')
-        continue
-      const key = data.property
-      const prev = seen.get(key)
-      if (prev) {
-        const prevImp = !!prev.decl.important
-        const curImp = !!data.important
-        if (curImp || prevImp === curImp) {
-          toRemove.push(prev.item)
-          seen.set(key, { item, decl: data })
-        }
-        else {
-          toRemove.push(item)
-        }
-      }
-      else {
-        seen.set(key, { item, decl: data })
-      }
+function dedupe(list: List<CssNode>): void {
+  const seen = new Map<string, { item: ListItem<CssNode>, declaration: Declaration }[]>()
+  list.forEach((node, item) => {
+    if (node.type !== 'Declaration')
+      return
+    const key = node.property.startsWith('--') ? node.property : node.property.toLowerCase()
+    const earlier = seen.get(key)
+    if (!earlier) {
+      seen.set(key, [{ item, declaration: node }])
+      return
     }
-    for (const it of toRemove)
-      list.remove(it)
+    if (!node.important && earlier.some(({ declaration }) => declaration.important && isUniversal(declaration))) {
+      list.remove(item)
+      return
+    }
+    const universal = isUniversal(node)
+    const value = generate(node.value)
+    const kept = earlier.filter((other) => {
+      const replaced = (node.important || !other.declaration.important) && (universal || generate(other.declaration.value) === value)
+      if (replaced)
+        list.remove(other.item)
+      return !replaced
+    })
+    seen.set(key, [...kept, { item, declaration: node }])
+  })
+}
+
+/** Units every browser has. */
+const UNITS: ReadonlySet<string> = new Set(['', 'px', 'em', 'rem', 'ex', 'pt', 'pc', 'in', 'cm', 'mm', 's', 'ms', 'deg'])
+
+/** Values every browser has, for whatever property takes them. */
+const KEYWORDS: ReadonlySet<string> = new Set([
+  'none', 'auto', 'inherit', 'normal', 'hidden', 'visible', 'collapse', 'scroll',
+  'block', 'inline', 'inline-block', 'absolute', 'relative', 'fixed', 'static',
+  'left', 'right', 'center', 'top', 'bottom', 'middle', 'baseline', 'both', 'justify',
+  'solid', 'dashed', 'dotted', 'double', 'bold', 'italic', 'underline', 'uppercase', 'lowercase', 'capitalize',
+  'nowrap', 'pre', 'pointer', 'default', 'transparent',
+  'aqua', 'black', 'blue', 'fuchsia', 'gray', 'green', 'lime', 'maroon', 'navy', 'olive', 'orange', 'purple',
+  'red', 'silver', 'teal', 'white', 'yellow',
+])
+
+function isUniversal(declaration: Declaration): boolean {
+  // Any text is a custom property's value.
+  if (declaration.property.startsWith('--'))
+    return true
+  const { value } = declaration
+  if (value.type !== 'Value' || value.children.isEmpty)
+    return false
+  return !value.children.some((node) => {
+    switch (node.type) {
+      case 'WhiteSpace':
+      case 'Number':
+      case 'Percentage':
+        return false
+      case 'Hash':
+        return node.name.length !== 3 && node.name.length !== 6
+      case 'Dimension':
+        return !UNITS.has(node.unit.toLowerCase())
+      case 'Identifier':
+        return !KEYWORDS.has(node.name.toLowerCase())
+      default:
+        return true
+    }
   })
 }

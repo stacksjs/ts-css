@@ -1,11 +1,10 @@
 /**
- * Number / dimension / percentage compressors.
+ * Number / dimension compressors.
  *
  *  - `0.5px`  → `.5px`
- *  - `0.5em` → `.5em`
- *  - `0px` / `0%` / `0em` (etc.) → `0` in length context
+ *  - `0px` / `0em` (etc.) → `0`, where a length may go without its unit
  *  - trailing zeros removed: `2.5000` → `2.5`
- *  - exponential / scientific stays as-is — already shortest form
+ *  - an exponent stays as it is
  */
 
 // Length units only — angle/time/frequency/resolution units are NOT here:
@@ -28,44 +27,27 @@ const ZERO_UNITS = new Set([
   'cqw', 'cqh', 'cqi', 'cqb', 'cqmin', 'cqmax',
 ])
 
-export function compressNumber(value: string): string {
-  // Drop a leading `+` sign (CSS numbers can't be `+`-prefixed except
-  // immediately after an operator; the parser already handles that).
-  if (value.charCodeAt(0) === 43 /* + */)
-    value = value.slice(1)
+const NUMBER = /^([+-]?)(\d*)(?:\.(\d*))?(e.*)?$/i
 
-  // strip trailing zeros after decimal point: `2.5000` → `2.5`,
-  // `2.500e5` → `2.5e5`. The `($|e|E)` boundary keeps an exponent intact.
-  if (value.includes('.')) {
-    let v = value.replace(/(\.\d*?)0+($|[eE])/, '$1$2')
-    // bare `.` left over — strip it (`5.` → `5`, `5.e2` → `5e2`)
-    v = v.replace(/\.($|[eE])/, '$1')
-    value = v
-  }
-
-  // 0.5 → .5 / -0.5 → -.5
-  if (value.startsWith('0.') && value.length > 2)
-    value = value.slice(1)
-  else if (value.startsWith('-0.') && value.length > 3)
-    value = `-${value.slice(2)}`
-
-  // Negative zero `-0` (and `-0.0` which has already collapsed) is just 0.
-  if (value === '-0' || value === '-.0' || value === '-0.0')
-    value = '0'
-
-  return value
+/**
+ * The shortest way to write `value`. A leading `+` goes too, unless
+ * `keepPlus` says it is what separates the number from the one before.
+ */
+export function compressNumber(value: string, keepPlus: boolean = false): string {
+  const match = NUMBER.exec(value)
+  if (!match)
+    return value
+  const [, sign, whole = '', fraction = '', exponent = ''] = match
+  const integer = whole.replace(/^0+/, '')
+  const decimals = fraction.replace(/0+$/, '')
+  const plus = keepPlus && sign === '+' ? '+' : ''
+  if (integer === '' && decimals === '')
+    return `${plus}0`
+  return `${sign === '-' ? '-' : plus}${integer}${decimals && `.${decimals}`}${exponent}`
 }
 
-export function compressDimension(value: string, unit: string): { value: string, unit: string } {
-  const compressed = compressNumber(value)
-  if ((compressed === '0' || compressed === '-0') && ZERO_UNITS.has(unit.toLowerCase()))
-    return { value: '0', unit: '' }
-  return { value: compressed, unit }
-}
-
-export function compressPercentage(value: string): string {
-  const compressed = compressNumber(value)
-  return compressed
+export function isLengthUnit(unit: string): boolean {
+  return ZERO_UNITS.has(unit.toLowerCase())
 }
 
 /**
@@ -77,8 +59,11 @@ export function roundNumberString(value: string, precision: number): string {
   const n = Number.parseFloat(value)
   if (!Number.isFinite(n))
     return value
-  // toFixed with negative precision is invalid in older runtimes — clamp.
-  const p = precision < 0 ? 0 : precision
-  // toFixed rounds; trim trailing zeros and stray dot.
-  return n.toFixed(p)
+  // A number with few enough decimals is already as round as asked for.
+  const decimals = /\.(\d+)/.exec(value)?.[1]?.length ?? 0
+  const exponent = Number(/e([+-]?\d+)$/i.exec(value)?.[1] ?? 0)
+  const p = Math.min(100, Math.max(0, precision))
+  if (decimals - exponent <= p)
+    return value
+  return `${value.startsWith('+') ? '+' : ''}${n.toFixed(p)}`
 }
