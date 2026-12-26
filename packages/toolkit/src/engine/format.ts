@@ -39,8 +39,10 @@ export function formatNumber(value: number): string {
  * negative already, like the one in `-mt-[-5px]`, stays as it is.
  */
 export function negate(value: string): string {
-  if (value === '0' || value.startsWith('-'))
+  if (value === '0')
     return value
+  if (/^[+-]/.test(value))
+    return value[0] === '-' ? value.slice(1) : `-${value.slice(1)}`
   return value.includes('(') ? `calc(${value} * -1)` : `-${value}`
 }
 

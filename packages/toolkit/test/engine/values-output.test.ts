@@ -60,6 +60,8 @@ describe('what a class generates', () => {
     ['placeholder-[#fff]/50', '.x::placeholder{color:rgb(255 255 255 / 0.5)}'],
     // Signs.
     ['-mt-(--x)', '.x{margin-top:calc(var(--x) * -1)}'],
+    ['-mt-[-3px]', '.x{margin-top:3px}'],
+    ['-col-start-[-1]', '.x{grid-column-start:1}'],
     ['-underline-offset-2', '.x{text-underline-offset:-2px}'],
     // Whole properties.
     ['[animation:pulse_1s_infinite]', '.x{animation:pulse 1s infinite}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}'],
@@ -109,6 +111,13 @@ describe('what a class generates', () => {
     'p--4',
     '!!p-4',
     'bg-[#ffff1]',
+    '-flex',
+    '-border',
+    '-bg-gradient-to-b',
+    'fixed-recipient',
+    'collapse-1',
+    'w-[{{ size }}px]',
+    'bg-[${color}]',
   ])('%s means nothing', (className) => {
     expect(output(className)).toBe('')
   })

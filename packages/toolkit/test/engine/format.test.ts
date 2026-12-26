@@ -98,10 +98,11 @@ describe('cascade ranking', () => {
 })
 
 describe('negative values', () => {
-  it('puts a minus sign in front of numbers only', () => {
+  it('turns the sign of numbers and multiplies anything else', () => {
     expect(negate('1rem')).toBe('-1rem')
     expect(negate('0')).toBe('0')
-    expect(negate('-5px')).toBe('-5px')
+    expect(negate('-5px')).toBe('5px')
+    expect(negate('+5px')).toBe('-5px')
     expect(negate('calc(100% - 1rem)')).toBe('calc(calc(100% - 1rem) * -1)')
     expect(negate('var(--x)')).toBe('calc(var(--x) * -1)')
   })

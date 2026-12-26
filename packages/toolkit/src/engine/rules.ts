@@ -595,9 +595,12 @@ const SIGNED: ReadonlySet<string> = new Set([
   'stroke-dashoffset', 'align',
 ])
 
-/** Whether a class has a sign its utility cannot have. */
+/** Whether a class has a sign its utility cannot have, or nothing for it to apply to, as in `-flex`. */
 export function isWronglySigned(parsed: ParsedClass): boolean {
-  return parsed.arbitrary && parsed.base.startsWith('-') && !SIGNED.has(parsed.utility)
+  if (!parsed.base.startsWith('-') || (parsed.value !== undefined && SIGNED.has(parsed.utility)))
+    return false
+  // The angle in `-bg-linear-45` is part of the value of `bg`.
+  return !/^-(?:bg|mask)-(?:linear|conic)-\d/.test(parsed.base)
 }
 
 export const builtInRules: UtilityRule[] = [

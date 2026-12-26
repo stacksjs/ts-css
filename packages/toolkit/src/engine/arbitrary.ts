@@ -142,7 +142,11 @@ export function unwrapArbitrary(text: string, takesNames = false): string | unde
   const variable = VARIABLE.exec(inner ?? enclosed(text, '(', ')') ?? '')
   if (variable !== null && !(takesNames && inner !== undefined))
     return `${variable[1] === undefined ? '' : `${variable[1]}:`}var(${variable[2]})`
-  return inner === undefined ? undefined : decodeArbitrary(inner)
+  // Only a custom property can hold a block. A template's `w-[{{ size }}px]`
+  // stands for a class that is not known here.
+  if (inner === undefined || /[{}]/.test(inner.replace(/"[^"]*"|'[^']*'/g, '')))
+    return undefined
+  return decodeArbitrary(inner)
 }
 
 const MATH_FUNCTIONS = [

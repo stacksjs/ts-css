@@ -84,12 +84,6 @@ const OVERSCROLL_BEHAVIORS: Record<string, string> = table({
   'overscroll-y-none': 'none',
 })
 
-const VISIBILITY_VALUES: Record<string, string> = table({
-  visible: 'visible',
-  invisible: 'hidden',
-  collapse: 'collapse',
-})
-
 
 // Layout utilities
 
@@ -287,13 +281,6 @@ export const overscrollRule: UtilityRule = (parsed) => {
   return OVERSCROLL_BEHAVIORS[parsed.base] ? { [prop]: OVERSCROLL_BEHAVIORS[parsed.base] } : undefined
 }
 
-export const positionRule: UtilityRule = (parsed) => {
-  const positions = ['static', 'fixed', 'absolute', 'relative', 'sticky']
-  if (positions.includes(parsed.utility)) {
-    return { position: parsed.utility }
-  }
-}
-
 const INSET_DIRECTIONS: Record<string, string[]> = table({
   'inset': ['top', 'right', 'bottom', 'left'],
   'inset-x': ['left', 'right'],
@@ -328,10 +315,6 @@ export const insetRule: UtilityRule = (parsed, config) => {
   return positive === undefined || positive === 'auto' ? undefined : setAll(properties, negate(positive))
 }
 
-export const visibilityRule: UtilityRule = (parsed) => {
-  return VISIBILITY_VALUES[parsed.utility] ? { visibility: VISIBILITY_VALUES[parsed.utility] } : undefined
-}
-
 export const zIndexRule: UtilityRule = (parsed) => {
   if (parsed.utility === 'z' && parsed.value) {
     // Integers (any, including negatives), auto, or arbitrary values only.
@@ -361,8 +344,6 @@ export const layoutRules: UtilityRule[] = [
   objectPositionRule,
   overflowRule,
   overscrollRule,
-  positionRule,
   insetRule,
-  visibilityRule,
   zIndexRule,
 ]

@@ -196,7 +196,7 @@ export const letterSpacingRule: UtilityRule = (parsed) => {
   if (spacing === undefined)
     return undefined
   // The opposite of `tight` is wider; two minus signs would be invalid.
-  return { 'letter-spacing': !negative ? spacing : spacing.startsWith('-') ? spacing.slice(1) : negate(spacing) }
+  return { 'letter-spacing': negative ? negate(spacing) : spacing }
 }
 
 export const lineClampRule: UtilityRule = (parsed) => {
