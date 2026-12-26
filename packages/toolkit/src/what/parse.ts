@@ -6,22 +6,20 @@
  * between simple selector segments. Mirrors `css-what` v6.
  */
 
-import type { ParseOptions, Selector } from './types'
+import { isTraversal } from './traversal'
+import type { ParseOptions, Selector, TraversalNode } from './types'
 
 // Sticky regexes: `y` lets us match from a specific index without slicing.
 // Using `lastIndex` directly keeps the parser allocation-light per name.
-const RE_NAME_STICKY = /(?:\\(?:[\dA-Fa-f]{1,6} ?|[^])|[\w\-°-￿])+/y
-const RE_ESCAPE = /\\([\dA-Fa-f]{1,6} ?|[^])/g
+const RE_NAME_STICKY = /(?:\\(?:[\dA-Fa-f]{1,6}(?:\r\n|[ \t\n\r\f])?|[^\n\r\f])|[\w\-\u00B0-\uFFFF])+/y
+const RE_ESCAPE = /\\(?:([\dA-Fa-f]{1,6})(?:\r\n|[ \t\n\r\f])?|([^]))/g
 
 function unescape(name: string): string {
-  return name.replace(RE_ESCAPE, (_m, escape: string) => {
-    if (escape.length > 1 && /^[\dA-Fa-f]/.test(escape)) {
-      const code = Number.parseInt(escape, 16)
-      if (code >= 0xD800 && code <= 0xDFFF)
-        return '�'
-      return String.fromCodePoint(code)
-    }
-    return escape
+  return name.replace(RE_ESCAPE, (_m, hex: string | undefined, char: string) => {
+    if (hex === undefined)
+      return char
+    const code = Number.parseInt(hex, 16)
+    return code === 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF) ? '\uFFFD' : String.fromCodePoint(code)
   })
 }
 
@@ -30,16 +28,6 @@ function unescapeIfNeeded(name: string): string {
   // the regex replace pipeline and return the string directly.
   return name.indexOf('\\') < 0 ? name : unescape(name)
 }
-
-const ATTRIBUTES_QUIRKS = new Set([
-  'accept', 'accept-charset', 'align', 'alink', 'axis', 'bgcolor', 'charset',
-  'checked', 'clear', 'codetype', 'color', 'compact', 'declare', 'defer',
-  'dir', 'direction', 'disabled', 'enctype', 'face', 'frame', 'hreflang',
-  'http-equiv', 'lang', 'language', 'link', 'media', 'method', 'multiple',
-  'nohref', 'noresize', 'noshade', 'nowrap', 'readonly', 'rel', 'rev',
-  'rules', 'scope', 'scrolling', 'selected', 'shape', 'target', 'text',
-  'type', 'valign', 'valuetype', 'vlink',
-])
 
 // Action-string lookup as a plain function (no per-parse Map).
 function actionFromChar(ch: number): string | null {
@@ -86,16 +74,24 @@ const SELECTOR_PSEUDOS = new Set(['is', 'not', 'where', 'has', 'matches', '-moz-
 // Nested selector lists (`:not(:is(…))`) are parsed with an explicit stack,
 // not recursion, so a deeply nested selector cannot overflow the call stack
 // (the css-what 8.0.0 advisory GHSA-2xp8-p559-r942 applies to this port).
+/** Pseudo-elements that CSS 2 wrote with one colon. */
+const LEGACY_PSEUDO_ELEMENTS = new Set(['before', 'after', 'first-line', 'first-letter'])
+
+// Pseudo-classes whose argument is text, with or without quotes.
+const TEXT_PSEUDOS = new Set(['contains', 'icontains'])
+
 interface OpenPseudo { subselects: Selector[][], tokens: Selector[], name: string }
 
 function parseSelectorImpl(subselects: Selector[][], selector: string, options: ParseOptions, startIndex: number): number {
   let tokens: Selector[] = []
   const open: OpenPseudo[] = []
+  // Whether a `,` came last, after which there has to be a selector.
+  let expectsMore = false
   let i = stripWS(selector, startIndex)
   const len = selector.length
   const xmlMode = options.xmlMode === true
-  const lowerCaseAttrs = options.lowerCaseAttributeNames !== false && !xmlMode
-  const lowerCaseTagsFlag = options.lowerCaseTags !== false
+  const lowerCaseAttrs = options.lowerCaseAttributeNames ?? !xmlMode
+  const lowerCaseTagsFlag = options.lowerCaseTags ?? !xmlMode
 
   while (i < len) {
     const code = selector.charCodeAt(i)
@@ -113,34 +109,17 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
     }
 
     // explicit combinators
-    if (code === 62 /* > */ || code === 60 /* < */ || code === 126 /* ~ */ || code === 43 /* + */ || code === 124 /* | */) {
-      let j = i + 1
-      while (j < len && isWsCode(selector.charCodeAt(j))) j++
-      i = j
-      switch (code) {
-        case 62: addTraversal(tokens, 'child'); break
-        case 60: addTraversal(tokens, 'parent'); break
-        case 126: addTraversal(tokens, 'sibling'); break
-        case 43: addTraversal(tokens, 'adjacent'); break
-        case 124:
-          if (i < len && selector.charCodeAt(i) === 124) {
-            i++
-            i = stripWS(selector, i)
-            addTraversal(tokens, 'column-combinator')
-          }
-          else {
-            tokens.push({ type: 'tag', name: '', namespace: '' })
-          }
-          break
-      }
+    const combinator = combinatorAt(selector, i)
+    if (combinator !== null) {
+      i = stripWS(selector, i + (combinator === 'column-combinator' ? 2 : 1))
+      addTraversal(tokens, combinator)
       continue
     }
 
     if (code === 44 /* , */) {
-      if (tokens.length === 0)
-        throw new Error('Empty sub-selector')
-      subselects.push(tokens)
+      finish(subselects, tokens)
       tokens = []
+      expectsMore = true
       i = stripWS(selector, i + 1)
       continue
     }
@@ -154,12 +133,6 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
       continue
     }
 
-    if (code === 42 /* * */) {
-      i++
-      tokens.push({ type: 'universal', namespace: null })
-      continue
-    }
-
     if (code === 35 /* # */) {
       const r = readName(selector, i + 1)
       i = r.end
@@ -169,7 +142,7 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
         action: 'equals',
         value: r.value,
         namespace: null,
-        ignoreCase: false,
+        ignoreCase: 'quirks',
       })
       continue
     }
@@ -183,13 +156,13 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
         action: 'element',
         value: r.value,
         namespace: null,
-        ignoreCase: false,
+        ignoreCase: 'quirks',
       })
       continue
     }
 
     if (code === 91 /* [ */) {
-      i = parseAttribute(selector, i, tokens, options, xmlMode, lowerCaseAttrs)
+      i = parseAttribute(selector, i, tokens, lowerCaseAttrs)
       continue
     }
 
@@ -211,10 +184,7 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
 
     if (code === 41 /* ) */ && open.length > 0) {
       if (tokens.length > 0) {
-        // Whitespace before `)` is not a descendant combinator.
-        if (tokens[tokens.length - 1]!.type === 'descendant')
-          tokens.pop()
-        subselects.push(tokens)
+        finish(subselects, tokens)
       }
       const data = subselects
       const parent = open.pop()!
@@ -225,60 +195,72 @@ function parseSelectorImpl(subselects: Selector[][], selector: string, options: 
       continue
     }
 
-    // tag selector — readName then optional `|tag`
-    if (code === 124 /* | */) {
-      i++
-      const r = readName(selector, i)
-      i = r.end
-      tokens.push({ type: 'tag', name: lowerCaseTagsFlag ? r.value.toLowerCase() : r.value, namespace: '' })
-      continue
-    }
-
-    {
-      const r1 = readName(selector, i)
-      i = r1.end
-      if (i < len && selector.charCodeAt(i) === 124 /* | */ && selector.charCodeAt(i + 1) !== 61 /* = */) {
-        i++
-        const r2 = readName(selector, i)
-        i = r2.end
-        tokens.push({ type: 'tag', name: lowerCaseTagsFlag ? r2.value.toLowerCase() : r2.value, namespace: r1.value })
-      }
-      else {
-        tokens.push({ type: 'tag', name: lowerCaseTagsFlag ? r1.value.toLowerCase() : r1.value, namespace: null })
-      }
-    }
+    // tag or universal selector, with or without a namespace
+    const { name, namespace, end } = readQualifiedName(selector, i, true)
+    i = end
+    tokens.push(name === null
+      ? { type: 'universal', namespace }
+      : { type: 'tag', name: lowerCaseTagsFlag ? name.toLowerCase() : name, namespace })
   }
   if (open.length > 0)
     throw new Error('Unterminated parenthesis')
-  if (tokens.length > 0)
-    subselects.push(tokens)
+  if (tokens.length > 0 || expectsMore)
+    finish(subselects, tokens)
   return i
 }
 
-// eslint-disable-next-line pickier/no-unused-vars
-function parseAttribute(selector: string, idx: number, tokens: Selector[], options: ParseOptions, xmlMode: boolean, lowerCaseAttrs: boolean): number {
-  let i = idx + 1
-  const len = selector.length
-  let attribute: string
-  if (selector.charCodeAt(i) === 124 /* | */)
-    throw new Error('Empty namespace not supported')
-  if (selector.charCodeAt(i) === 42 /* * */ && selector.charCodeAt(i + 1) === 124 /* | */) {
-    i += 2
-    const r = readName(selector, i)
-    i = r.end
-    attribute = r.value
+/** Whitespace at the end of a selector is no descendant combinator. */
+function finish(subselects: Selector[][], tokens: Selector[]): void {
+  if (tokens.length > 0 && tokens[tokens.length - 1]!.type === 'descendant')
+    tokens.pop()
+  if (tokens.length === 0)
+    throw new Error('Empty sub-selector')
+  subselects.push(tokens)
+}
+
+function combinatorAt(selector: string, i: number): TraversalNode['type'] | null {
+  switch (selector.charCodeAt(i)) {
+    case 62 /* > */: return 'child'
+    case 60 /* < */: return 'parent'
+    case 126 /* ~ */: return 'sibling'
+    case 43 /* + */: return 'adjacent'
+    case 124 /* | */: return selector.charCodeAt(i + 1) === 124 ? 'column-combinator' : null
+    default: return null
+  }
+}
+
+/**
+ * `a`, `svg|a`, `*|a` or `|a`; the name is `null` where `star` allows a `*`
+ * in its place.
+ */
+function readQualifiedName(selector: string, from: number, star: boolean): { name: string | null, namespace: string | null, end: number } {
+  const read = (at: number, starAllowed: boolean): { value: string | null, end: number } =>
+    starAllowed && selector.charCodeAt(at) === 42 /* * */ ? { value: null, end: at + 1 } : readName(selector, at)
+  // Not the `||` between columns, nor the `|=` of an attribute.
+  const isBar = (at: number): boolean => selector.charCodeAt(at) === 124 /* | */ && selector.charCodeAt(at + 1) !== 124 && selector.charCodeAt(at + 1) !== 61
+
+  let namespace: string | null = null
+  let end = from
+  if (!isBar(from)) {
+    const first = read(from, star || isBar(from + 1))
+    if (!isBar(first.end))
+      return { name: first.value, namespace: null, end: first.end }
+    namespace = first.value ?? '*'
+    end = first.end
   }
   else {
-    const r = readName(selector, i)
-    i = r.end
-    attribute = r.value
-    if (selector.charCodeAt(i) === 124 /* | */ && selector.charCodeAt(i + 1) !== 61 /* = */) {
-      i++
-      const r2 = readName(selector, i)
-      i = r2.end
-      attribute = r2.value
-    }
+    namespace = ''
   }
+  const second = read(end + 1, star)
+  return { name: second.value, namespace, end: second.end }
+}
+
+// eslint-disable-next-line pickier/no-unused-vars
+function parseAttribute(selector: string, idx: number, tokens: Selector[], lowerCaseAttrs: boolean): number {
+  let i = stripWS(selector, idx + 1)
+  const qualified = readQualifiedName(selector, i, false)
+  const attribute = qualified.name!
+  i = qualified.end
   i = stripWS(selector, i)
   let action: 'exists' | 'equals' | 'element' | 'start' | 'end' | 'any' | 'not' | 'hyphen' = 'exists'
   let value = ''
@@ -326,16 +308,12 @@ function parseAttribute(selector: string, idx: number, tokens: Selector[], optio
   if (selector.charCodeAt(i) !== 93 /* ] */)
     throw new Error('Expected ]')
   i++
-  if (ignoreCase === null && !xmlMode && ATTRIBUTES_QUIRKS.has(attribute.toLowerCase()))
-    ignoreCase = 'quirks' as any
-  void options
-  void len
   tokens.push({
     type: 'attribute',
     name: lowerCaseAttrs ? attribute.toLowerCase() : attribute,
     action,
     value,
-    namespace: null,
+    namespace: qualified.namespace,
     ignoreCase,
   })
   return i
@@ -362,9 +340,14 @@ function parsePseudo(selector: string, idx: number, tokens: Selector[]): number 
   const name = r.value.toLowerCase()
   if (selector.charCodeAt(i) === 40 /* ( */) {
     const end = findClose(selector, i)
-    const inner = selector.slice(i + 1, end)
+    let data = selector.slice(i + 1, end).trim()
     i = end + 1
-    tokens.push({ type: 'pseudo', name, data: inner.trim() })
+    if (TEXT_PSEUDOS.has(name))
+      data = unescapeIfNeeded(/^(["']).*\1$/s.test(data) ? data.slice(1, -1) : data)
+    tokens.push({ type: 'pseudo', name, data })
+  }
+  else if (LEGACY_PSEUDO_ELEMENTS.has(name)) {
+    tokens.push({ type: 'pseudo-element', name, data: null })
   }
   else {
     tokens.push({ type: 'pseudo', name, data: null })
@@ -372,12 +355,15 @@ function parsePseudo(selector: string, idx: number, tokens: Selector[]): number 
   return i
 }
 
-function addTraversal(tokens: Selector[], type: 'adjacent' | 'child' | 'descendant' | 'parent' | 'sibling' | 'column-combinator'): void {
-  if (tokens.length > 0 && tokens[tokens.length - 1]!.type === 'descendant' && type !== 'descendant')
+function addTraversal(tokens: Selector[], type: TraversalNode['type']): void {
+  const last = tokens[tokens.length - 1]
+  if (last?.type === 'descendant')
     tokens.pop()
-  if (tokens.length > 0 && (tokens[tokens.length - 1]!.type === type))
+  else if (last && isTraversal(last) && type !== 'descendant')
+    throw new Error('Did not expect successive traversals.')
+  else if (last && isTraversal(last))
     return
-  tokens.push({ type } as any)
+  tokens.push({ type })
 }
 
 function findEndOfString(selector: string, start: number, qCode: number): number {

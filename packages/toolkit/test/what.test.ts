@@ -72,8 +72,8 @@ describe('what: hostile selectors', () => {
     expect(() => parse(':not(:is(a)')).toThrow('Unterminated parenthesis')
   })
 
-  it('keeps nested whitespace and commas as before', () => {
-    expect(stringify(parse(':not( a > b , .c )'))).toBe(':not(a > b , .c)')
+  it('keeps nested whitespace and commas', () => {
+    expect(stringify(parse(':not( a > b , .c )'))).toBe(':not(a > b, .c)')
     expect(stringify(parse('a:has(> img, + p) b'))).toBe('a:has( > img,  + p) b')
   })
 
@@ -88,5 +88,29 @@ describe('what: hostile selectors', () => {
     for (const input of ['[a="\\\\"]', '[a="x\\a y"]', '[a="q\\"q"]', '[a="}body{color:red}"]'])
       expect(parse(stringify(parse(input)))).toEqual(parse(input))
     expect(stringify(parse('[a="x\\a y"]'))).toBe('[a="x\\a y"]')
+  })
+})
+
+describe('what: names', () => {
+  it('keeps namespaces', () => {
+    for (const selector of ['[*|x]', '[svg|x="1"]', '|a', '*|*', 'svg|*', '*|a', '[id="a"]', '#a', '.a', ':contains("a b")'])
+      expect(stringify(parse(selector))).toBe(selector)
+    expect(parse('|a')).toEqual([[{ type: 'tag', name: 'a', namespace: '' }]])
+  })
+
+  it('decodes escapes as CSS does', () => {
+    const name = (selector: string): string => (parse(selector)[0]![0] as any).name
+    expect(name('\\9 a')).toBe('\ta')
+    expect(name('a\\0 b')).toBe('a\uFFFDb')
+    expect(name('\\ffffff')).toBe('\uFFFD')
+  })
+
+  it('reads one colon in front of an old pseudo-element', () => {
+    expect(parse('a:before')).toEqual(parse('a::before'))
+  })
+
+  it('rejects what is no selector', () => {
+    for (const selector of ['a,', ',a', 'a > > b', 'a > + b'])
+      expect(() => parse(selector)).toThrow()
   })
 })

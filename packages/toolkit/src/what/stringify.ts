@@ -52,9 +52,9 @@ function stringifyOne(token: Selector): string {
     case 'tag': return `${nsPrefix(token.namespace)}${escapeIdent(token.name)}`
     case 'universal': return `${nsPrefix(token.namespace)}*`
     case 'attribute': {
-      if (token.name === 'id' && token.action === 'equals' && !token.ignoreCase && !token.namespace)
+      if (token.name === 'id' && token.action === 'equals' && token.ignoreCase === 'quirks' && !token.namespace)
         return `#${escapeIdent(token.value)}`
-      if (token.name === 'class' && token.action === 'element' && !token.ignoreCase && !token.namespace)
+      if (token.name === 'class' && token.action === 'element' && token.ignoreCase === 'quirks' && !token.namespace)
         return `.${escapeIdent(token.value)}`
       let out = `[${nsPrefix(token.namespace)}${escapeIdent(token.name)}`
       if (token.action !== 'exists') {
@@ -71,7 +71,12 @@ function stringifyOne(token: Selector): string {
     }
     case 'pseudo':
       // A selector-list argument is handled by the stack in `stringify`.
-      return token.data === null ? `:${escapeIdent(token.name)}` : `:${escapeIdent(token.name)}(${token.data})`
+      if (token.data === null)
+        return `:${escapeIdent(token.name)}`
+      // The parser took these out of their quotes.
+      return token.name === 'contains' || token.name === 'icontains'
+        ? `:${token.name}("${escapeString(token.data as string)}")`
+        : `:${escapeIdent(token.name)}(${token.data})`
     case 'pseudo-element':
       return token.data === null ? `::${escapeIdent(token.name)}` : `::${escapeIdent(token.name)}(${token.data})`
     case 'descendant':
@@ -101,7 +106,7 @@ function nsPrefix(ns: string | null): string {
     return ''
   if (ns === '')
     return '|'
-  return `${escapeIdent(ns)}|`
+  return ns === '*' ? '*|' : `${escapeIdent(ns)}|`
 }
 
 function hexEscape(code: number): string {
