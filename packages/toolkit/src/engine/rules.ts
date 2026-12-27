@@ -393,7 +393,7 @@ function arbitraryProperty(parsed: ParsedClass, value: string): string | undefin
   if (parsed.utility === 'bg') {
     if (IMAGE_VALUE_RE.test(value))
       return 'background-image'
-    if (POSITION_VALUE_RE.test(value))
+    if (POSITION_VALUE_RE.test(parsed.modified ? splitColor(value, parsed.modifierArbitrary)?.name ?? '' : value))
       return 'background-position'
   }
   if (parsed.utility === 'border' && valueKind(parsed, value) === 'measure')

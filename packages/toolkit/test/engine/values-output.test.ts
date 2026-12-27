@@ -124,6 +124,8 @@ describe('what a class generates', () => {
     '-m-auto',
     '-top-[10px]/[2]',
     'border-[3px]/50',
+    'bg-[3px]/50',
+    'bg-[center]/50',
     'w-[a;b]',
     'w-[}]',
     'w-[(]',
