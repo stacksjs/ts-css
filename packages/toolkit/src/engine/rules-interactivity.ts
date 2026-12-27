@@ -240,14 +240,14 @@ function filterAngle(parsed: { value?: string, arbitrary: boolean }): string | u
  * v3 stacked two, so a v3 `drop-shadow-sm` maps to `drop-shadow-xs` here. The
  * bare DEFAULT and `2xl` are the two v4 kept from v3.
  */
-const DROP_SHADOWS: Record<string, string> = table({
-  'xs': 'drop-shadow(0 1px 1px rgb(0 0 0 / 0.05))',
-  'sm': 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.15))',
-  'DEFAULT': 'drop-shadow(0 1px 2px rgb(0 0 0 / 0.1)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.06))',
-  'md': 'drop-shadow(0 3px 3px rgb(0 0 0 / 0.12))',
-  'lg': 'drop-shadow(0 4px 4px rgb(0 0 0 / 0.15))',
-  'xl': 'drop-shadow(0 9px 7px rgb(0 0 0 / 0.1))',
-  '2xl': 'drop-shadow(0 25px 25px rgb(0 0 0 / 0.15))',
+const DROP_SHADOWS: Record<string, string[]> = table({
+  'xs': ['0 1px 1px rgb(0 0 0 / 0.05)'],
+  'sm': ['0 1px 2px rgb(0 0 0 / 0.15)'],
+  'DEFAULT': ['0 1px 2px rgb(0 0 0 / 0.1)', '0 1px 1px rgb(0 0 0 / 0.06)'],
+  'md': ['0 3px 3px rgb(0 0 0 / 0.12)'],
+  'lg': ['0 4px 4px rgb(0 0 0 / 0.15)'],
+  'xl': ['0 9px 7px rgb(0 0 0 / 0.1)'],
+  '2xl': ['0 25px 25px rgb(0 0 0 / 0.15)'],
 })
 
 /** `drop-shadow-lg`, `drop-shadow-lg/50`, `drop-shadow-[0_1px_2px_#000]`, `drop-shadow-red-500`. */
@@ -264,12 +264,12 @@ export const dropShadowRule: UtilityRule = (parsed, config) => {
   }
   else {
     const parts = splitColor(value)
-    const shadow = parts && DROP_SHADOWS[parts.name]
-    if (shadow) {
+    const shadows = parts && DROP_SHADOWS[parts.name]
+    if (shadows) {
       // Through a variable, so that a color can replace it without the offsets.
       const { opacity } = parts
-      return filterDecl('drop-shadow', recolorShadow(shadow, color =>
-        `var(--tc-drop-shadow-color, ${opacity === undefined ? color : applyOpacity('#000', opacity)})`))
+      const recolor = (color: string): string => `var(--tc-drop-shadow-color, ${opacity === undefined ? color : applyOpacity('#000', opacity)})`
+      return filterDecl('drop-shadow', shadows.map(shadow => `drop-shadow(${recolorShadow(shadow, recolor)})`).join(' '))
     }
   }
   return setAll(['--tc-drop-shadow-color'], utilityColor(parsed, config))

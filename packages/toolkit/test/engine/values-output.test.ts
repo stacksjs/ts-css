@@ -9,6 +9,19 @@ function output(className: string): string {
   return generator.toCSS(false, true).replaceAll(`.${generator.escapeSelector(className)}`, '.x')
 }
 
+describe('a shadow with its color replaced', () => {
+  it.each([
+    ['shadow-[0_1px_2px_red]', '0 1px 2px var(--tc-shadow-color)'],
+    ['shadow-[0_1px_2px_var(--c)]', '0 1px 2px var(--tc-shadow-color)'],
+    ['shadow-[var(--x)_1px_2px_#000]', 'var(--x) 1px 2px var(--tc-shadow-color)'],
+    ['shadow-[0_1px_2px]', '0 1px 2px var(--tc-shadow-color)'],
+    ['shadow-[inset_0_1px_red,0_0_#000]', 'inset 0 1px var(--tc-shadow-color),0 0 var(--tc-shadow-color)'],
+    ['shadow-[0_0_0_3px_color-mix(in_srgb,var(--c)_16%,transparent)]', '0 0 0 3px var(--tc-shadow-color)'],
+  ])('%s', (className, expected) => {
+    expect(output(className)).toContain(`--tc-shadow-colored:${expected};`)
+  })
+})
+
 describe('what a class generates', () => {
   it.each([
     // Logical sides.

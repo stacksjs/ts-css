@@ -40,7 +40,25 @@ export function hasParts(text: string): boolean {
   return splitTopLevel(text.trim(), ' ').length > 1
 }
 
-/** `shadow` with each of its colors passed through `recolor`. */
+const COLOR = /^(?:#|(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color|color-mix|light-dark)\()/i
+/** What a shadow has besides a color: `inset`, and lengths. */
+const GEOMETRY = /^(?:inset$|[-+.\d]|(?:calc|min|max|clamp|round)\()/i
+
+/**
+ * `shadow` with each of its colors passed through `recolor`. A name or a
+ * variable is a color when nothing else in the shadow is.
+ */
 export function recolorShadow(shadow: string, recolor: (color: string) => string): string {
-  return shadow.replace(/\b(?:rgba?|hsla?|hwb|oklch|oklab|lch|lab|color|color-mix)\((?:[^()]|\([^()]*\))*\)|#[\da-f]{3,8}\b/gi, recolor)
+  return splitTopLevel(shadow, ',').map((layer) => {
+    const parts = splitTopLevel(layer.trim(), ' ')
+    if (parts.length < 2)
+      return layer
+    const literal = parts.findIndex(part => COLOR.test(part))
+    const color = literal === -1 ? parts.findLastIndex(part => part !== '' && !GEOMETRY.test(part)) : literal
+    if (color === -1)
+      parts.push(recolor('currentcolor'))
+    else
+      parts[color] = recolor(parts[color]!)
+    return /^\s*/.exec(layer)![0] + parts.join(' ')
+  }).join(',')
 }
