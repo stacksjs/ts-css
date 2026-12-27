@@ -64,6 +64,17 @@ describe('what a class generates', () => {
     ['fill-[url(#a)_red]', '.x{fill:url(#a) red}'],
     ['fill-[context-stroke]', '.x{fill:context-stroke}'],
     ['rounded-t-[50%/10px]', '.x{border-top-left-radius:50% 10px;border-top-right-radius:50% 10px}'],
+    // Gradients.
+    ['bg-linear-[0.25turn]', '.x{background-image:linear-gradient(0.25turn, var(--tc-gradient-stops))}'],
+    ['bg-linear-[25deg,red,blue]', '.x{background-image:linear-gradient(25deg,red,blue)}'],
+    ['bg-radial-[at_50%_75%]', '.x{background-image:radial-gradient(at 50% 75%, var(--tc-gradient-stops))}'],
+    ['bg-conic-[from_45deg]', '.x{background-image:conic-gradient(from 45deg, var(--tc-gradient-stops))}'],
+    ['bg-conic-(--x)', '.x{background-image:conic-gradient(var(--x), var(--tc-gradient-stops))}'],
+    ['bg-[center_10px]', '.x{background-position:center 10px}'],
+    // A variable with something to fall back on.
+    ['w-(--a,1px)', '.x{width:var(--a,1px)}'],
+    ['text-(length:--a,var(--b_c))', '.x{font-size:var(--a,var(--b_c))}'],
+    ['-mt-(--a,1px_+_2px)', '.x{margin-top:calc(var(--a,1px + 2px) * -1)}'],
     // Opacity.
     ['bg-[#fff]/50', '.x{background-color:rgb(255 255 255 / 0.5)}'],
     ['bg-red-500/2.5', '.x{background-color:oklch(63.7% 0.237 25.331 / 0.025)}'],

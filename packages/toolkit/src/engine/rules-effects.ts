@@ -1,4 +1,5 @@
 import type { UtilityRule } from './rules'
+import { splitTopLevel } from './arbitrary'
 import { applyOpacity, resolveColorValue, splitColor, utilityColor } from './color'
 import { pixels, setAll, signedPixels } from './lengths'
 import { opacityValue } from './rules-advanced'
@@ -207,6 +208,13 @@ export const gradientInterpolationRule: UtilityRule = (parsed) => {
   }
 }
 
+const GRADIENTS: Record<string, string> = table({
+  'bg-linear': 'linear-gradient',
+  'bg-gradient': 'linear-gradient',
+  'bg-radial': 'radial-gradient',
+  'bg-conic': 'conic-gradient',
+})
+
 /**
  * Linear gradients. `bg-linear-*` is Tailwind v4's name for `bg-gradient-*`;
  * both spellings are accepted so v3 markup keeps working.
@@ -215,35 +223,29 @@ export const gradientInterpolationRule: UtilityRule = (parsed) => {
  *   bg-linear-to-r        utility `bg`,        value `linear-to-r`
  *   -bg-linear-45         utility `bg`,        value `-linear-45`
  *   bg-linear-[0.25turn]  utility `bg-linear`, value `0.25turn` (arbitrary)
+ *
+ * In brackets is where a gradient starts, as in `bg-radial-[at_50%_75%]`, or
+ * with its colors all of it: `bg-linear-[25deg,red,blue]`.
  */
 export const backgroundImageRule: UtilityRule = (parsed) => {
   if (!parsed.value)
     return undefined
 
-  let angle: string | undefined
-  if (parsed.utility === 'bg-linear' || parsed.utility === 'bg-gradient') {
-    angle = parsed.value
+  const gradient = parsed.arbitrary ? GRADIENTS[parsed.utility] : undefined
+  if (gradient) {
+    const isWhole = splitTopLevel(parsed.value, ',').length > 1
+    return { 'background-image': `${gradient}(${parsed.value}${isWhole ? '' : ', var(--tc-gradient-stops)'})` }
   }
-  else if (parsed.utility === 'bg') {
-    // `bg-[image:linear-gradient(…)]` and `bg-[url(…)]` are complete image
-    // values, not the `bg-linear-<angle>` shorthand. Without this guard the
-    // shorthand regex chewed `linear-gradient(red,blue)` down to
-    // `gradient(red,blue)` and re-wrapped it as
-    // `linear-gradient(gradient(red,blue), var(--tc-gradient-stops))`.
-    if (parsed.typeHint || parsed.value.includes('('))
-      return undefined
 
-    // A leading `-` belongs to the angle, not to the family name.
-    const negative = parsed.value.startsWith('-')
-    const token = negative ? parsed.value.slice(1) : parsed.value
-    const match = token.match(/^(?:gradient|linear)-(.+)$/)
-    if (!match)
-      return undefined
-    angle = negative ? `-${match[1]}` : match[1]
-  }
-  else {
+  if (parsed.utility !== 'bg' || parsed.arbitrary)
     return undefined
-  }
+
+  // A leading `-` belongs to the angle, not to the family name.
+  const negative = parsed.value.startsWith('-')
+  const match = /^(?:gradient|linear)-(.+)$/.exec(negative ? parsed.value.slice(1) : parsed.value)
+  if (!match)
+    return undefined
+  const angle = negative ? `-${match[1]}` : match[1]!
 
   // Compass form: bg-linear-to-r
   if (angle.startsWith('to-')) {
@@ -253,10 +255,7 @@ export const backgroundImageRule: UtilityRule = (parsed) => {
       : undefined
   }
 
-  // Angle form (v4 only). A bare number is degrees; anything else must be an
-  // arbitrary value carrying its own unit.
-  if (parsed.arbitrary)
-    return { 'background-image': `linear-gradient(${angle}, var(--tc-gradient-stops))` }
+  // Angle form (v4 only). A bare number is degrees.
   if (/^-?\d+(?:\.\d+)?$/.test(angle))
     return { 'background-image': `linear-gradient(${angle}deg, var(--tc-gradient-stops))` }
 
