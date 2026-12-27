@@ -51,7 +51,10 @@ const RANKS = new Map<string, number>([
 ])
 
 /** -1 for a foundation, 0 for a shorthand, 1 for an axis and 2 for a side. */
-export function utilityRank(parsed: ParsedClass): number {
+export function utilityRank(parsed: ParsedClass, properties: Record<string, string> = {}): number {
+  // `shadow-red-500` changes the shadow that `shadow-lg` sets.
+  if (parsed.utility === 'shadow' && '--tc-shadow-color' in properties)
+    return 1
   // Going by the name alone, since an icon and what sizes it must not rank
   // differently on a machine that lacks the collection.
   if (/^i-[a-z][a-z0-9]*(?:-[a-z0-9]+)*-./.test(parsed.base))

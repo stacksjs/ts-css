@@ -236,7 +236,7 @@ export class CSSGenerator {
       group = { atRules, order: atRuleOrder(atRules), rules: [] }
       this.groups.set(key, group)
     }
-    const rank = utilityRank(parsed)
+    const rank = utilityRank(parsed, properties)
     group.rules.push({
       selector,
       properties,

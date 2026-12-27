@@ -1334,6 +1334,19 @@ describe('icon utility ranking', () => {
   })
 })
 
+describe('shadow color precedence', () => {
+  it.each(['shadow-red-500', 'shadow-red-500/25', 'shadow-[#f00]', 'shadow-(--c)'])('puts %s after the shadow it colors', (color) => {
+    for (const classes of [[color, 'shadow-lg'], ['shadow-lg', color]]) {
+      const generator = new CSSGenerator(defaultConfig)
+      for (const name of classes)
+        generator.generate(name)
+      const css = generator.toCSS(false)
+      expect(css.indexOf('.shadow-lg {')).toBeGreaterThan(-1)
+      expect(css.indexOf('.shadow-lg {')).toBeLessThan(css.indexOf('--tc-shadow: var(--tc-shadow-colored)'))
+    }
+  })
+})
+
 describe('sr-only precedence', () => {
   it('lets the utilities beside not-sr-only win, in either order', () => {
     const classes = ['focus:fixed', 'focus:px-4', 'focus:p-2', 'sr-only', 'focus:not-sr-only']
