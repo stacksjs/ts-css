@@ -13,6 +13,7 @@ describe('classes in templates', () => {
     ['<p class = "flex">', 'flex'],
     ['<p class="content-[\'x\']">', 'content-[\'x\']'],
     ['<p class="bg-[url(\'/a_b.png\')]">', 'bg-[url(\'/a_b.png\')]'],
+    ['<p class="w-(--a,var(--b)) text-(length:--a,calc(var(--b)*2))/[1] w-(--a,(1px) w-(1px)">', 'w-(--a,var(--b)) text-(length:--a,calc(var(--b)*2))/[1]'],
     ['<p class="[&_[data-x]]:flex bg-(--x)/50 not-@md:flex">', '[&_[data-x]]:flex bg-(--x)/50 not-@md:flex'],
     ['<p class="[&amp;>p]:m-1">', '[&>p]:m-1'],
     // Svelte, Astro

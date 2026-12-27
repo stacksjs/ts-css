@@ -811,17 +811,17 @@ function isShaped(text: string, from: number, loose: boolean): boolean {
 function argumentEnd(text: string, open: number): number | undefined {
   if (text[open] === '[')
     return bracketEnd(text, open)
-  const close = text.indexOf(')', open)
-  return close !== -1 && unwrapArbitrary(text.slice(open, close + 1)) !== undefined ? close + 1 : undefined
+  const end = bracketEnd(text, open, '(', ')')
+  return end !== undefined && unwrapArbitrary(text.slice(open, end)) !== undefined ? end : undefined
 }
 
 /** Just past the bracket closing the one at `open`, unless it is empty or never closed. */
-function bracketEnd(text: string, open: number): number | undefined {
+function bracketEnd(text: string, open: number, opening = '[', closing = ']'): number | undefined {
   let depth = 0
   for (let i = open; i < text.length; i++) {
-    if (text[i] === '[')
+    if (text[i] === opening)
       depth++
-    else if (text[i] === ']' && --depth === 0)
+    else if (text[i] === closing && --depth === 0)
       return i > open + 1 ? i + 1 : undefined
   }
   return undefined
