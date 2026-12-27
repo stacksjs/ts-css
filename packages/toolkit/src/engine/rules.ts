@@ -478,6 +478,9 @@ export const fontWeightRule: UtilityRule = (parsed) => {
     //   font-[Arial], font-['Inter']   → font-family
     if (parsed.arbitrary) {
       const hint = parsed.typeHint
+      // Neither has a unit.
+      if (!hint && /^[-+]?[\d.]+[a-z%]+$/i.test(parsed.value))
+        return undefined
       const isFamily = hint ? hint === 'family-name' || hint === 'string' : isFontFamily(parsed.value)
       return { [isFamily ? 'font-family' : 'font-weight']: parsed.value }
     }
