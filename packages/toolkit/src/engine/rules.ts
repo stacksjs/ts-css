@@ -106,11 +106,11 @@ export const containerRule: UtilityRule = (parsed) => {
 
 // Flexbox utilities
 export const flexDirectionRule: UtilityRule = (parsed) => {
-  return FLEX_DIRECTION_DIRECTIONS[parsed.utility] ? { 'flex-direction': FLEX_DIRECTION_DIRECTIONS[parsed.utility] } : undefined
+  return parsed.value === undefined && FLEX_DIRECTION_DIRECTIONS[parsed.utility] ? { 'flex-direction': FLEX_DIRECTION_DIRECTIONS[parsed.utility] } : undefined
 }
 
 export const flexWrapRule: UtilityRule = (parsed) => {
-  return FLEX_WRAP_WRAPS[parsed.utility] ? { 'flex-wrap': FLEX_WRAP_WRAPS[parsed.utility] } : undefined
+  return parsed.value === undefined && FLEX_WRAP_WRAPS[parsed.utility] ? { 'flex-wrap': FLEX_WRAP_WRAPS[parsed.utility] } : undefined
 }
 
 // Handle named flex values
