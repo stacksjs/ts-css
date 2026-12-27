@@ -128,11 +128,11 @@ export function bracketed(text: string): string | undefined {
   return inner !== undefined && isSelfContained(inner) ? inner : undefined
 }
 
-const VARIABLE = /^(?:([a-z-]+):)?(--[\w\u0080-\uFFFF-]+)$/
+const VARIABLE = /^(?:([a-z-]+):)?(--[\w\u0080-\uFFFF-]+)(?:,(.*))?$/s
 
 /**
- * The CSS in `[...]`, or for the variable in `(--x)` or `(length:--x)`, with a
- * type hint still in front.
+ * The CSS in `[...]`, or for the variable in `(--x)`, `(--x,1px)` or
+ * `(length:--x)`, with a type hint still in front.
  *
  * `[--x]` is how a variable was written before there was `(--x)`. A property
  * that takes the name of a property (`takesNames`) keeps it as it is.
@@ -140,8 +140,12 @@ const VARIABLE = /^(?:([a-z-]+):)?(--[\w\u0080-\uFFFF-]+)$/
 export function unwrapArbitrary(text: string, takesNames = false): string | undefined {
   const inner = bracketed(text)
   const variable = VARIABLE.exec(inner ?? enclosed(text, '(', ')') ?? '')
-  if (variable !== null && !(takesNames && inner !== undefined))
-    return `${variable[1] === undefined ? '' : `${variable[1]}:`}var(${variable[2]})`
+  if (variable !== null && !(inner !== undefined && (takesNames || variable[3] !== undefined))) {
+    const [, hint, name, fallback] = variable
+    if (fallback !== undefined && (!isSelfContained(fallback) || /[{}]/.test(fallback)))
+      return undefined
+    return `${hint === undefined ? '' : `${hint}:`}var(${name}${fallback === undefined ? '' : `,${decodeArbitrary(fallback)}`})`
+  }
   // Only a custom property can hold a block. A template's `w-[{{ size }}px]`
   // stands for a class that is not known here.
   if (inner === undefined || /[{}]/.test(inner.replace(/"[^"]*"|'[^']*'/g, '')))
