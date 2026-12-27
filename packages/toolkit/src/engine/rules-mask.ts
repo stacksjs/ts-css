@@ -1,6 +1,6 @@
-import type { CssConfig } from './types'
+import type { CssConfig, ParsedClass } from './types'
 import type { UtilityRule } from './rules'
-import { resolveColorValue } from './color'
+import { resolveColorValue, valueKind } from './color'
 import { sizeLength } from './lengths'
 import { table } from './table'
 
@@ -173,7 +173,29 @@ const MASK_LINEAR_STOPS = [
   `${maskVar('linear-to-color', 'transparent')} ${maskVar('linear-to-position', '100%')}`,
 ].join(', ')
 
-const COLOR_FUNCTION = /^(?:var|rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color|color-mix)\(/
+interface MaskGradient {
+  negative: boolean
+  /** `linear`, `radial`, `conic`, or the sides: `t`, `x`. */
+  name: string
+  kind?: string
+  token: string
+}
+
+/**
+ * The parts of a gradient mask, which are the same however the value is
+ * written: `mask-t-from-50%` has it in the value of `mask`, `mask-t-from-[3px]`
+ * is the utility `mask-t-from`.
+ */
+function maskGradient(parsed: ParsedClass): MaskGradient | undefined {
+  if (!parsed.value)
+    return undefined
+  if (parsed.arbitrary) {
+    const match = /^mask-([a-z]+)(?:-(from|to|at))?$/.exec(parsed.utility)
+    return match ? { negative: false, name: match[1]!, kind: match[2], token: parsed.value } : undefined
+  }
+  const match = parsed.utility === 'mask' ? /^(-)?([a-z]+)-(?:(from|to|at)-)?(.+)$/.exec(parsed.value) : null
+  return match ? { negative: match[1] !== undefined, name: match[2]!, kind: match[3], token: match[4]! } : undefined
+}
 
 /**
  * A `from-`/`to-` stop is either a position or a colour, and which one it is
@@ -183,40 +205,33 @@ const COLOR_FUNCTION = /^(?:var|rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color|colo
  * Positions are recognised first so that a bare number stays a length rather
  * than being offered to the colour table.
  */
-function resolveMaskStop(
-  token: string,
-  arbitrary: boolean,
-  config: CssConfig,
-): { color?: string, position?: string } | undefined {
-  if (!token)
+function maskStop(gradient: MaskGradient, parsed: ParsedClass, config: CssConfig): { name: string, value: string } | undefined {
+  const { kind, token } = gradient
+  // A sign is meaningless on a stop.
+  if (gradient.negative || (kind !== 'from' && kind !== 'to'))
     return undefined
-
+  if (parsed.arbitrary)
+    return { name: `${kind}-${valueKind(parsed, token) === 'color' ? 'color' : 'position'}`, value: token }
   if (/^\d+(?:\.\d+)?%$/.test(token))
-    return { position: token }
-
+    return { name: `${kind}-position`, value: token }
   if (/^\d+(?:\.\d+)?$/.test(token)) {
     const spacing = sizeLength({ value: token, arbitrary: false }, config, {})
-    return spacing === undefined ? undefined : { position: spacing }
+    return spacing === undefined ? undefined : { name: `${kind}-position`, value: spacing }
   }
-
-  if (arbitrary) {
-    // An arbitrary stop can be either, so fall back on its shape.
-    return token.charCodeAt(0) === 35 || COLOR_FUNCTION.test(token)
-      ? { color: token }
-      : { position: token }
-  }
-
   const color = resolveColorValue(token, config, false)
-  return color === undefined ? undefined : { color }
+  return color === undefined ? undefined : { name: `${kind}-color`, value: color }
 }
 
-/** Split a `from-…` / `to-…` tail into its stop kind and token. */
-function splitStop(tail: string): { stop: 'from' | 'to', token: string } | undefined {
-  if (tail.startsWith('from-'))
-    return { stop: 'from', token: tail.slice(5) }
-  if (tail.startsWith('to-'))
-    return { stop: 'to', token: tail.slice(3) }
-  return undefined
+/**
+ * The angle of a linear or conic mask. The calc() keeps the raw number, which
+ * is what lets `-mask-linear-45` negate it.
+ */
+function maskAngle(gradient: MaskGradient, parsed: ParsedClass): string | undefined {
+  if (gradient.kind !== undefined)
+    return undefined
+  if (parsed.arbitrary)
+    return gradient.token
+  return /^\d+(?:\.\d+)?$/.test(gradient.token) ? `calc(1deg * ${gradient.negative ? '-' : ''}${gradient.token})` : undefined
 }
 
 /**
@@ -224,49 +239,26 @@ function splitStop(tail: string): { stop: 'from' | 'to', token: string } | undef
  * stop (`mask-linear-from-20%`, `mask-linear-to-black`).
  */
 export const maskLinearRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility !== 'mask' || !parsed.value || parsed.arbitrary)
+  const gradient = maskGradient(parsed)
+  if (gradient?.name !== 'linear')
     return undefined
 
-  const value = parsed.value
-  const negative = value.charCodeAt(0) === 45 // '-'
-  const body = negative ? value.slice(1) : value
-  if (!body.startsWith('linear-'))
-    return undefined
-
-  const tail = body.slice(7)
-
-  // Angle form. The calc() keeps the raw number in the custom property,
-  // which is what makes `-mask-linear-45` express as a negated angle.
-  if (/^\d+(?:\.\d+)?$/.test(tail)) {
+  const angle = maskAngle(gradient, parsed)
+  if (angle !== undefined) {
     return {
       ...maskComposeBase(),
       '--tc-mask-linear': `linear-gradient(${maskVar('linear-stops', maskVar('linear-position', '0deg'))})`,
-      '--tc-mask-linear-position': `calc(1deg * ${negative ? '-' : ''}${tail})`,
+      '--tc-mask-linear-position': angle,
     }
   }
 
-  // A negative sign is meaningless on a stop.
-  if (negative)
-    return undefined
-
-  const split = splitStop(tail)
-  if (split === undefined)
-    return undefined
-
-  const resolved = resolveMaskStop(split.token, parsed.arbitrary, config)
-  if (resolved === undefined)
-    return undefined
-
-  const properties: Record<string, string> = {
+  const stop = maskStop(gradient, parsed, config)
+  return stop && {
     ...maskComposeBase(),
     '--tc-mask-linear-stops': MASK_LINEAR_STOPS,
     '--tc-mask-linear': 'linear-gradient(var(--tc-mask-linear-stops))',
+    [`--tc-mask-linear-${stop.name}`]: stop.value,
   }
-  if (resolved.color !== undefined)
-    properties[`--tc-mask-linear-${split.stop}-color`] = resolved.color
-  else
-    properties[`--tc-mask-linear-${split.stop}-position`] = resolved.position!
-  return properties
 }
 
 /**
@@ -274,24 +266,10 @@ export const maskLinearRule: UtilityRule = (parsed, config) => {
  * `mask-x-*` (right and left) and `mask-y-*` (top and bottom).
  */
 export const maskEdgeRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility !== 'mask' || !parsed.value || parsed.arbitrary)
-    return undefined
-
-  const value = parsed.value
-  const dashIdx = value.indexOf('-')
-  if (dashIdx === -1)
-    return undefined
-
-  const sides = MASK_EDGE_SIDES[value.slice(0, dashIdx)]
-  if (sides === undefined)
-    return undefined
-
-  const split = splitStop(value.slice(dashIdx + 1))
-  if (split === undefined)
-    return undefined
-
-  const resolved = resolveMaskStop(split.token, parsed.arbitrary, config)
-  if (resolved === undefined)
+  const gradient = maskGradient(parsed)
+  const sides = gradient && MASK_EDGE_SIDES[gradient.name]
+  const stop = sides && maskStop(gradient, parsed, config)
+  if (!stop)
     return undefined
 
   const properties: Record<string, string> = {
@@ -300,10 +278,7 @@ export const maskEdgeRule: UtilityRule = (parsed, config) => {
   }
   for (const side of sides) {
     properties[`--tc-mask-${side}`] = edgeGradient(side)
-    if (resolved.color !== undefined)
-      properties[`--tc-mask-${side}-${split.stop}-color`] = resolved.color
-    else
-      properties[`--tc-mask-${side}-${split.stop}-position`] = resolved.position!
+    properties[`--tc-mask-${side}-${stop.name}`] = stop.value
   }
   return properties
 }
@@ -358,7 +333,7 @@ const MASK_CONIC_STOPS = [
  * variable, with no composed `mask-image` — they are modifiers on a radial
  * mask rather than masks in their own right, and that is what Tailwind does.
  */
-export const maskRadialRule: UtilityRule = (parsed, config) => {
+export const maskRadialRule: UtilityRule = (parsed, config): Record<string, string> | undefined => {
   // Arbitrary size: mask-radial-[50%_50%]
   if (parsed.utility === 'mask-radial' && parsed.arbitrary && parsed.value) {
     return {
@@ -368,45 +343,28 @@ export const maskRadialRule: UtilityRule = (parsed, config) => {
     }
   }
 
-  if (parsed.utility !== 'mask' || !parsed.value || parsed.arbitrary)
+  if (parsed.utility === 'mask' && !parsed.arbitrary && (parsed.value === 'circle' || parsed.value === 'ellipse'))
+    return { '--tc-mask-radial-shape': parsed.value }
+
+  const gradient = maskGradient(parsed)
+  if (gradient?.name !== 'radial' || gradient.negative)
     return undefined
 
-  const value = parsed.value
-
-  if (value === 'circle' || value === 'ellipse')
-    return { '--tc-mask-radial-shape': value }
-
-  if (!value.startsWith('radial-'))
-    return undefined
-
-  const tail = value.slice(7)
-
-  if (tail.startsWith('at-')) {
-    const position = MASK_RADIAL_POSITIONS[tail.slice(3)]
+  if (gradient.kind === 'at') {
+    const position = parsed.arbitrary ? gradient.token : MASK_RADIAL_POSITIONS[gradient.token]
     return position === undefined ? undefined : { '--tc-mask-radial-position': position }
   }
 
-  if (MASK_RADIAL_SIZES.has(tail))
-    return { '--tc-mask-radial-size': tail }
+  if (gradient.kind === undefined)
+    return MASK_RADIAL_SIZES.has(gradient.token) ? { '--tc-mask-radial-size': gradient.token } : undefined
 
-  const split = splitStop(tail)
-  if (split === undefined)
-    return undefined
-
-  const resolved = resolveMaskStop(split.token, parsed.arbitrary, config)
-  if (resolved === undefined)
-    return undefined
-
-  const properties: Record<string, string> = {
+  const stop = maskStop(gradient, parsed, config)
+  return stop && {
     ...maskComposeBase(),
     '--tc-mask-radial-stops': MASK_RADIAL_STOPS,
     '--tc-mask-radial': 'radial-gradient(var(--tc-mask-radial-stops))',
+    [`--tc-mask-radial-${stop.name}`]: stop.value,
   }
-  if (resolved.color !== undefined)
-    properties[`--tc-mask-radial-${split.stop}-color`] = resolved.color
-  else
-    properties[`--tc-mask-radial-${split.stop}-position`] = resolved.position!
-  return properties
 }
 
 /**
@@ -414,46 +372,26 @@ export const maskRadialRule: UtilityRule = (parsed, config) => {
  * a stop (`mask-conic-from-50%`, `mask-conic-to-black`).
  */
 export const maskConicRule: UtilityRule = (parsed, config) => {
-  if (parsed.utility !== 'mask' || !parsed.value || parsed.arbitrary)
+  const gradient = maskGradient(parsed)
+  if (gradient?.name !== 'conic')
     return undefined
 
-  const value = parsed.value
-  const negative = value.charCodeAt(0) === 45 // '-'
-  const body = negative ? value.slice(1) : value
-  if (!body.startsWith('conic-'))
-    return undefined
-
-  const tail = body.slice(6)
-
-  if (/^\d+(?:\.\d+)?$/.test(tail)) {
+  const angle = maskAngle(gradient, parsed)
+  if (angle !== undefined) {
     return {
       ...maskComposeBase(),
       '--tc-mask-conic': `conic-gradient(${maskVar('conic-stops', maskVar('conic-position', '0deg'))})`,
-      '--tc-mask-conic-position': `calc(1deg * ${negative ? '-' : ''}${tail})`,
+      '--tc-mask-conic-position': angle,
     }
   }
 
-  if (negative)
-    return undefined
-
-  const split = splitStop(tail)
-  if (split === undefined)
-    return undefined
-
-  const resolved = resolveMaskStop(split.token, parsed.arbitrary, config)
-  if (resolved === undefined)
-    return undefined
-
-  const properties: Record<string, string> = {
+  const stop = maskStop(gradient, parsed, config)
+  return stop && {
     ...maskComposeBase(),
     '--tc-mask-conic-stops': MASK_CONIC_STOPS,
     '--tc-mask-conic': 'conic-gradient(var(--tc-mask-conic-stops))',
+    [`--tc-mask-conic-${stop.name}`]: stop.value,
   }
-  if (resolved.color !== undefined)
-    properties[`--tc-mask-conic-${split.stop}-color`] = resolved.color
-  else
-    properties[`--tc-mask-conic-${split.stop}-position`] = resolved.position!
-  return properties
 }
 
 export const maskRules: UtilityRule[] = [

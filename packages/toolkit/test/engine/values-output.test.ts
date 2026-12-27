@@ -9,6 +9,22 @@ function output(className: string): string {
   return generator.toCSS(false, true).replaceAll(`.${generator.escapeSelector(className)}`, '.x')
 }
 
+describe('a gradient mask in brackets', () => {
+  it.each([
+    ['mask-linear-[45deg]', '--tc-mask-linear-position:45deg}'],
+    ['-mask-linear-[45deg]', '--tc-mask-linear-position:-45deg}'],
+    ['mask-conic-(--x)', '--tc-mask-conic-position:var(--x)}'],
+    ['mask-l-from-[3px]', '--tc-mask-left-from-position:3px}'],
+    ['mask-y-to-(--x)', '--tc-mask-bottom-to-position:var(--x)}'],
+    ['mask-conic-from-[red]', '--tc-mask-conic-from-color:red}'],
+    ['mask-linear-to-(color:--x)', '--tc-mask-linear-to-color:var(--x)}'],
+    ['mask-radial-from-[30%]', '--tc-mask-radial-from-position:30%}'],
+    ['mask-radial-at-[50%_50%]', '.x{--tc-mask-radial-position:50% 50%}'],
+  ])('%s', (className, expected) => {
+    expect(output(className)).toEndWith(expected)
+  })
+})
+
 describe('a shadow with its color replaced', () => {
   it.each([
     ['shadow-[0_1px_2px_red]', '0 1px 2px var(--tc-shadow-color)'],
@@ -143,6 +159,10 @@ describe('what a class generates', () => {
     'flex-col-[3px]',
     'flex-wrap-(--x)',
     'font-[3px]',
+    'mask-linear-at-[3px]',
+    'mask-l-[3px]',
+    'mask-l-from-black-[3px]',
+    '-mask-l-from-4',
     'bg-[#ffff1]',
     'text-[#12345]',
     'text-[color:#12]',
