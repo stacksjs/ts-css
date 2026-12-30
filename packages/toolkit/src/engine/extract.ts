@@ -74,6 +74,9 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 class Extractor {
   readonly classes = new Set<string>()
+  /** Attribute values and words read so far. A page repeats most of its own. */
+  private readonly readTexts = new Set<string>()
+  private readonly readWords = new Set<string>()
 
   /**
    * How many more characters may be looked at for the end of something. In
@@ -265,14 +268,16 @@ class Extractor {
    */
   codeStrings(content: string): void {
     // The nearest `<` and `>`, including those inside of strings and comments.
-    const boundaries = /[<>]/g
-    let boundary = boundaries.exec(content)
     let tagStart = -1
     let tagEnd = -1
+    let nextStart = nextIndexOf(content, '<', 0)
+    let nextEnd = nextIndexOf(content, '>', 0)
     // The last character that was not a space decides whether `/` divides or
-    // starts a regular expression.
-    let previous = ''
-    const interesting = /[^\s\w]|\w+/g
+    // starts a regular expression. Code has been read without a break since
+    // `resumed`, and `before` is what counts as the last character there.
+    let resumed = 0
+    let before = ''
+    const interesting = /["'`/]/g
 
     let i = 0
     while (i < content.length) {
@@ -283,14 +288,19 @@ class Extractor {
       i = token.index
       const character = token[0]
       if (character === '/') {
+        const previous = lastCharacter(content, resumed, i) ?? before
         if (content[i + 1] === '/' && previous !== ':') {
           const end = content.indexOf('\n', i)
           i = end === -1 ? content.length : end
+          resumed = i
+          before = previous
           continue
         }
         if (content[i + 1] === '*') {
           const end = content.indexOf('*/', i + 2)
           i = end === -1 ? content.length : end + 2
+          resumed = i
+          before = previous
           continue
         }
         // `</p>` closes a tag.
@@ -298,30 +308,28 @@ class Extractor {
           const end = regexLiteralEnd(content, i)
           if (end !== undefined) {
             i = end
-            previous = ')'
+            resumed = i
+            before = ')'
             continue
           }
         }
       }
-      if ((character !== '"' && character !== '\'' && character !== '`') || (character === '\'' && isApostrophe(content, i))) {
-        previous = character.at(-1)!
-        i += character.length
+      if (character === '/' || (character === '\'' && isApostrophe(content, i))) {
+        i++
         continue
       }
-      previous = ')'
+      before = ')'
 
-      while (boundary !== null && boundary.index < i) {
-        if (boundary[0] === '<')
-          tagStart = boundary.index
-        else
-          tagEnd = boundary.index
-        boundary = boundaries.exec(content)
-      }
+      for (; nextStart < i; nextStart = nextIndexOf(content, '<', nextStart + 1))
+        tagStart = nextStart
+      for (; nextEnd < i; nextEnd = nextIndexOf(content, '>', nextEnd + 1))
+        tagEnd = nextEnd
       const literal = this.literal(content, i, 'code')
       // Never closed, so most likely an apostrophe after all. There may still
       // be a literal later on the same line.
       if (literal === undefined) {
         i++
+        resumed = i
         continue
       }
       // Class attributes have been read already. The one other thing an
@@ -335,6 +343,7 @@ class Extractor {
         this.words(literal.text, 'code')
       }
       i = literal.end
+      resumed = i
     }
   }
 
@@ -350,9 +359,15 @@ class Extractor {
   private attributeEnd(start: number): number | undefined {
     const { content } = this
     const quote = content[start]!
+    const interesting = quote === '"' ? /["$<{(]/g : /['$<{(]/g
     let i = start + 1
-    scan: while (this.patience > 0 && i < content.length) {
-      const character = content[i]!
+    scan: while (this.patience > 0) {
+      interesting.lastIndex = i
+      const token = interesting.exec(content)
+      if (token === null)
+        break
+      i = token.index
+      const character = token[0]
       if (character === quote) {
         this.spend(i - start)
         return i
@@ -557,9 +572,15 @@ class Extractor {
   }
 
   private words(text: string, origin: Origin): void {
+    if (this.readTexts.has(text))
+      return
+    // Fewer words count in code, so the same text may name more elsewhere.
+    if (origin !== 'code')
+      this.readTexts.add(text)
     for (const word of splitWords(text)) {
-      if (origin === 'code' && !isCompound(word))
+      if (this.readWords.has(word) || (origin === 'code' && !isCompound(word)))
         continue
+      this.readWords.add(word)
       if (isClassName(word, this.options.bracketSyntax))
         this.add(word)
     }
@@ -574,22 +595,47 @@ class Extractor {
 
 /** Which positions of a text are inside tags. They have to be asked in order. */
 class Tags {
-  private index = 0
   private inside = false
+  private open: number
+  private close: number
 
-  constructor(private readonly content: string) {}
+  constructor(private readonly content: string) {
+    this.open = nextIndexOf(content, '<', 0)
+    this.close = nextIndexOf(content, '>', 0)
+  }
 
   enclose(position: number): boolean {
-    for (; this.index < position; this.index++) {
-      const character = this.content[this.index]
-      if (character === '<')
-        this.inside = /[a-z]/i.test(this.content[this.index + 1]!)
-      // `=>` does not end one.
-      else if (character === '>' && this.content[this.index - 1] !== '=')
-        this.inside = false
+    for (;;) {
+      const index = Math.min(this.open, this.close)
+      if (index >= position)
+        return this.inside
+      if (index === this.open) {
+        this.inside = /[a-z]/i.test(this.content[index + 1]!)
+        this.open = nextIndexOf(this.content, '<', index + 1)
+      }
+      else {
+        // `=>` does not end one.
+        if (this.content[index - 1] !== '=')
+          this.inside = false
+        this.close = nextIndexOf(this.content, '>', index + 1)
+      }
     }
-    return this.inside
   }
+}
+
+/** Where `character` is next, after everything else when it is not. */
+function nextIndexOf(text: string, character: string, from: number): number {
+  const index = text.indexOf(character, from)
+  return index === -1 ? Infinity : index
+}
+
+/** The last character in `text` from `start` to `end` that is not a space. */
+function lastCharacter(text: string, start: number, end: number): string | undefined {
+  for (let i = end - 1; i >= start; i--) {
+    if (!/\s/.test(text[i]!))
+      return text[i]
+  }
+  return undefined
 }
 
 /** What the sticky `pattern` matches at `index`. */
@@ -636,11 +682,15 @@ function blankHoles(text: string, open: string, close: string): string {
 
 /** Split at spaces outside square brackets, and at a `\n` that is written out. */
 function splitWords(text: string): string[] {
+  if (!text.includes('[') && !text.includes('\\'))
+    return text.match(/\S+/g) ?? []
   const words: string[] = []
   let depth = 0
   let start = 0
-  for (let i = 0; i < text.length; i++) {
-    const character = text[i]!
+  const separators = /[\s[\]\\]/g
+  for (let match = separators.exec(text); match !== null; match = separators.exec(text)) {
+    const i = match.index
+    const character = match[0]
     if (character === '[') {
       depth++
     }
@@ -648,13 +698,13 @@ function splitWords(text: string): string[] {
       depth = Math.max(0, depth - 1)
     }
     else if (depth === 0) {
-      const width = /\s/.test(character) ? 1 : character === '\\' && /[nrt]/.test(text[i + 1] ?? '') ? 2 : 0
+      const width = character !== '\\' ? 1 : /[nrt]/.test(text[i + 1] ?? '') ? 2 : 0
       if (width === 0)
         continue
       if (i > start)
         words.push(text.slice(start, i))
-      i += width - 1
-      start = i + 1
+      start = i + width
+      separators.lastIndex = start
     }
   }
   if (start < text.length)
