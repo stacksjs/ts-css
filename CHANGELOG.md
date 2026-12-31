@@ -1,3 +1,13 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.36...v0.3.37)
+
+## 🐛 Bug Fixes
+
+- **engine**: harden opacity and @container parsing, cap cache ([32c1b6f](https://github.com/stacksjs/ts-css/commit/32c1b6f)) _(by Chris Breuer)_
+
+## Contributors
+
+- _Chris Breuer_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.35...v0.3.36)
 
 ## ✨ Features
