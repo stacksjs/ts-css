@@ -1,3 +1,71 @@
+[Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.35...v0.3.36)
+
+## ✨ Features
+
+- **mask**: take gradient masks in brackets ([a6e3090](https://github.com/stacksjs/ts-css/commit/a6e3090)) _(by Chris Breuer)_
+- **gradients**: take bg-radial-[…] and bg-conic-[…] ([c13cd69](https://github.com/stacksjs/ts-css/commit/c13cd69)) _(by Chris Breuer)_
+- **engine**: accept a fallback in (--x,…) ([c560ad2](https://github.com/stacksjs/ts-css/commit/c560ad2)) _(by Chris Breuer)_
+- **engine**: read a project config the same way everywhere ([a22eda4](https://github.com/stacksjs/ts-css/commit/a22eda4)) _(by Chris Breuer)_
+
+## 🐛 Bug Fixes
+
+- **extract**: find variables with parentheses in the fallback ([4650fc4](https://github.com/stacksjs/ts-css/commit/4650fc4)) _(by Chris Breuer)_
+- **effects**: put a shadow color after the shadow ([eea8ff3](https://github.com/stacksjs/ts-css/commit/eea8ff3)) _(by Chris Breuer)_
+- **typography**: refuse a font weight with a unit ([fae2925](https://github.com/stacksjs/ts-css/commit/fae2925)) _(by Chris Breuer)_
+- **engine**: ignore flex-col and flex-wrap with a value ([810f783](https://github.com/stacksjs/ts-css/commit/810f783)) _(by Chris Breuer)_
+- **engine**: give no opacity to a background position ([6aa594e](https://github.com/stacksjs/ts-css/commit/6aa594e)) _(by Chris Breuer)_
+- **effects**: recolor named and variable shadow colors ([1033e91](https://github.com/stacksjs/ts-css/commit/1033e91)) _(by Chris Breuer)_
+- **scanner**: leave out what patterns with ! name, and find absolute paths ([177e164](https://github.com/stacksjs/ts-css/commit/177e164)) _(by Chris Breuer)_
+- **engine**: ignore dots behind a type hint ([f592f37](https://github.com/stacksjs/ts-css/commit/f592f37)) _(by Chris Breuer)_
+- **optimize**: keep the unit of a zero in conditions ([31afeae](https://github.com/stacksjs/ts-css/commit/31afeae)) _(by Chris Breuer)_
+- **engine**: ignore broken colors and dots standing for a value ([1aef7e3](https://github.com/stacksjs/ts-css/commit/1aef7e3)) _(by Chris Breuer)_
+- **interactivity**: accept gradients and patterns in fill and stroke ([d52b423](https://github.com/stacksjs/ts-css/commit/d52b423)) _(by Chris Breuer)_
+- **compile-class**: end a value at the quote it starts with ([d0ce341](https://github.com/stacksjs/ts-css/commit/d0ce341)) _(by Chris Breuer)_
+- **optimize**: count what pseudo-classes take in specificity ([01bfdc0](https://github.com/stacksjs/ts-css/commit/01bfdc0)) _(by Chris Breuer)_
+- **select**: match siblings, form states and text ([5cf23a4](https://github.com/stacksjs/ts-css/commit/5cf23a4)) _(by Chris Breuer)_
+- **what**: read lists, namespaces and escapes as CSS does ([629356e](https://github.com/stacksjs/ts-css/commit/629356e)) _(by Chris Breuer)_
+- **optimize**: keep fallbacks, units in calc() and escaped strings ([c402818](https://github.com/stacksjs/ts-css/commit/c402818)) _(by Chris Breuer)_
+- **parse**: keep everything a stylesheet says, and never hang ([02184d5](https://github.com/stacksjs/ts-css/commit/02184d5)) _(by Chris Breuer)_
+- **cli**: watch every file, survive broken configs and report mistakes ([fa3cf0a](https://github.com/stacksjs/ts-css/commit/fa3cf0a)) _(by Chris Breuer)_
+- **build**: keep originals, protect the input and count real classes ([d489c36](https://github.com/stacksjs/ts-css/commit/d489c36)) _(by Chris Breuer)_
+- **plugin**: inject CSS as it is into any head element ([d77ffdd](https://github.com/stacksjs/ts-css/commit/d77ffdd)) _(by Chris Breuer)_
+- **extract**: find classes in every common template style ([eec5555](https://github.com/stacksjs/ts-css/commit/eec5555)) _(by Chris Breuer)_
+- **groups**: expand groups after a variant and know every variant ([d9691ac](https://github.com/stacksjs/ts-css/commit/d9691ac)) _(by Chris Breuer)_
+- **attributify**: read any value, variants inside of it and quotes with > ([1fb5673](https://github.com/stacksjs/ts-css/commit/1fb5673)) _(by Chris Breuer)_
+- **engine**: ignore names with a sign or value nothing uses ([ed10191](https://github.com/stacksjs/ts-css/commit/ed10191)) _(by Chris Breuer)_
+- **compile-class**: return the CSS of the compiled classes ([1168fec](https://github.com/stacksjs/ts-css/commit/1168fec)) _(by Chris Breuer)_
+- **engine**: order rules by what they set rather than when they are found ([14de748](https://github.com/stacksjs/ts-css/commit/14de748)) _(by Chris Breuer)_
+- **stylesheet**: expand @apply for every selector, nested or not ([6764953](https://github.com/stacksjs/ts-css/commit/6764953)) _(by Chris Breuer)_
+- **config**: stop changing the config that is passed in ([73986b3](https://github.com/stacksjs/ts-css/commit/73986b3)) _(by Chris Breuer)_
+- **variants**: drop classes whose variant means nothing and nest queries ([1c03c90](https://github.com/stacksjs/ts-css/commit/1c03c90)) _(by Chris Breuer)_
+- **engine**: give bracketed values the property they belong to ([a22fb47](https://github.com/stacksjs/ts-css/commit/a22fb47)) _(by Chris Breuer)_
+- **motion**: drop values a transform cannot take ([07cd241](https://github.com/stacksjs/ts-css/commit/07cd241)) _(by Chris Breuer)_
+- **interactivity**: correct filters, scrollbars, strokes and masks ([1367c2a](https://github.com/stacksjs/ts-css/commit/1367c2a)) _(by Chris Breuer)_
+- **effects**: combine shadow opacity, colors and gradient positions ([a4dad4f](https://github.com/stacksjs/ts-css/commit/a4dad4f)) _(by Chris Breuer)_
+- **typography**: tell colors from sizes and accept any opacity ([23a1f6d](https://github.com/stacksjs/ts-css/commit/23a1f6d)) _(by Chris Breuer)_
+- **layout**: support logical sides, fractions and safe alignment ([ca45960](https://github.com/stacksjs/ts-css/commit/ca45960)) _(by Chris Breuer)_
+- **parser**: read nested brackets, quotes and modifiers as written ([a858062](https://github.com/stacksjs/ts-css/commit/a858062)) _(by Chris Breuer)_
+
+## ⚡ Performance Improvements
+
+- **extract**: jump between quotes and read repeats once ([30b6a01](https://github.com/stacksjs/ts-css/commit/30b6a01)) _(by Chris Breuer)_
+- **extract**: stop looking for the end of comments that never close ([af9f57a](https://github.com/stacksjs/ts-css/commit/af9f57a)) _(by Chris Breuer)_
+
+## ♻️ Code Refactoring
+
+- **engine**: move the static utilities to a module of their own ([be90a43](https://github.com/stacksjs/ts-css/commit/be90a43)) _(by Chris Breuer)_
+- **engine**: add shared modules for brackets, colors and lengths ([6725fdb](https://github.com/stacksjs/ts-css/commit/6725fdb)) _(by Chris Breuer)_
+
+## 📝 Documentation
+
+- **api**: keep the example from writing over source files ([8767251](https://github.com/stacksjs/ts-css/commit/8767251)) _(by Chris Breuer)_
+- describe compiled copies, watch mode, the minifier and selectors ([a5c2d64](https://github.com/stacksjs/ts-css/commit/a5c2d64)) _(by Chris Breuer)_
+- put code fences, lists and labels on lines of their own ([6c9bd08](https://github.com/stacksjs/ts-css/commit/6c9bd08)) _(by Chris Breuer)_
+
+## Contributors
+
+- _Chris Breuer_
+
 [Compare changes](https://github.com/stacksjs/ts-css/compare/v0.3.34...v0.3.35)
 
 ## ✨ Features
