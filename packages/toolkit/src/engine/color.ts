@@ -1,4 +1,5 @@
 import type { CssConfig, ParsedClass } from './types'
+import { isSelfContained } from './arbitrary'
 import { colorModifierSlashIndex } from './color-modifier'
 import { table } from './table'
 
@@ -27,9 +28,9 @@ export function isColorLiteral(text: string): boolean {
 export function parseOpacity(text: string, arbitrary = false): Opacity | undefined {
   if (text.startsWith('[') && text.endsWith(']'))
     return parseOpacity(text.slice(1, -1), true)
-  if (/^\(--[^()]+\)$/.test(text))
+  if (/^\(--[\w-]+\)$/.test(text))
     return `var${text}`
-  if (arbitrary && /^(?:var|calc)\(.+\)$/.test(text))
+  if (arbitrary && /^(?:var|calc)\(.+\)$/.test(text) && isSelfContained(text) && !/[{};]/.test(text))
     return text
 
   const match = /^(\d+(?:\.\d+)?|\.\d+)(%?)$/.exec(text)

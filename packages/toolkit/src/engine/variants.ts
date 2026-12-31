@@ -159,6 +159,13 @@ function isEnabled(config: CssConfig, name: string): boolean {
   return config.variants?.[name as keyof CssConfig['variants']] !== false
 }
 
+/** Bound cache growth in long-lived dev/SSR processes. */
+const MAX_VARIANT_CACHE_ENTRIES = 10_000
+
+/** Valid CSS `<custom-ident>` for `@container <name>`, excluding reserved keywords. */
+const CONTAINER_NAME_RE = /^[a-zA-Z_-][\w-]*$/
+const RESERVED_CONTAINER_NAMES = new Set(['none', 'and', 'not', 'or'])
+
 /** Resolves variants against one config. */
 export class VariantResolver {
   private readonly chains = new Map<string, VariantChain | null>()
@@ -176,6 +183,11 @@ export class VariantResolver {
     if (chain === undefined) {
       const builder = new ChainBuilder(this.config, this.screens, this.containers)
       chain = variants.every(variant => builder.apply(variant)) ? builder.finish() : null
+      if (this.chains.size >= MAX_VARIANT_CACHE_ENTRIES) {
+        const first = this.chains.keys().next().value
+        if (first !== undefined)
+          this.chains.delete(first)
+      }
       this.chains.set(key, chain)
     }
     return chain ?? undefined
@@ -540,10 +552,14 @@ function containerQuery(containers: Map<string, string>, token: string, negated:
   const [size, name] = splitName(token)
   if (size === '' || (name === '' && size.length !== token.length))
     return undefined
+  if (name && (!CONTAINER_NAME_RE.test(name) || RESERVED_CONTAINER_NAMES.has(name.toLowerCase())))
+    return undefined
   const below = size.startsWith('max-')
   const bound = below || size.startsWith('min-') ? size.slice(4) : size
   const inner = bracketed(bound)
-  const length = inner === undefined ? containers.get(bound) : isSelfContained(inner) ? spaced(inner).trim() : undefined
+  const length = inner === undefined
+    ? containers.get(bound)
+    : (isSelfContained(inner) && !/[{};]/.test(inner)) ? spaced(inner).trim() : undefined
   if (!length)
     return undefined
   return `@container ${name ? `${name} ` : ''}${negated ? 'not ' : ''}(width ${below ? '<' : '>='} ${length})`
